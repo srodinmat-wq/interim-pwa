@@ -1,0 +1,10 @@
+# Rust
+crypto-core/target/
+# WebAssembly généré par wasm-pack (reconstruit par build.sh et par la CI)
+app/www/wasm/
+# Construction
+dist/
+# Divers
+node_modules/
+.DS_Store
+*.interim
