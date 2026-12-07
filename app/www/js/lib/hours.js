@@ -3,6 +3,7 @@
 import { workedMinutes, parseTime } from './time.js';
 import {
   isoWeekday, isoWeekKey, weekStart, eachDay, monthKey, monthStart, monthEnd, rangesOverlap, todayLocal,
+  addMonths, maxDate, minDate,
 } from './dates.js';
 
 // --------------------------------------------------------------------------
@@ -199,4 +200,64 @@ export function groupEntries(entries, keyOf, ot) {
   return [...map.values()]
     .map(({ key, minutes, overtime, dates }) => ({ key, minutes, overtime, days: dates.size }))
     .sort((a, b) => b.minutes - a.minutes);
+}
+
+// --------------------------------------------------------------------------
+// Récapitulatif mensuel (onglet Statistiques)
+// --------------------------------------------------------------------------
+
+/**
+ * Heures prévues, effectuées et restantes d'un mois.
+ *  - prévu : pour chaque mission, jours travaillés planifiés du mois × durée
+ *    journalière prévue (un poste de nuit compte au jour de son début).
+ *    Les missions sans horaires ne sont pas comptées : elles sont listées dans
+ *    `withoutSchedule` pour que l'écran le signale. Une mission dont le statut
+ *    est forcé à « Terminée » ne compte plus d'heures prévues après aujourd'hui ;
+ *  - effectué : somme des pointages datés du mois ;
+ *  - reste : heures planifiées des jours à partir d'aujourd'hui qui ne sont pas
+ *    encore pointés pour la mission (0 pour un mois passé).
+ */
+export function monthPlan(state, month, today = todayLocal()) {
+  const first = monthStart(month);
+  const last = monthEnd(month);
+  const pointed = new Set(state.entries.map((e) => `${e.missionId}|${e.date}`));
+  let planned = 0;
+  let remaining = 0;
+  let plannedDays = 0;
+  const withoutSchedule = [];
+
+  for (const m of state.missions) {
+    if (!rangesOverlap(m.startDate, m.endDate, first, last)) continue;
+    const daily = dailyPlannedMinutes(m);
+    if (daily === null) {
+      withoutSchedule.push(m);
+      continue;
+    }
+    for (const d of eachDay(maxDate(first, m.startDate), minDate(last, m.endDate))) {
+      if (!m.workDays.includes(isoWeekday(d))) continue;
+      if (m.status === 'terminee' && d > today) continue;
+      planned += daily;
+      plannedDays++;
+      if (d >= today && !pointed.has(`${m.id}|${d}`)) remaining += daily;
+    }
+  }
+  const monthEntries = entriesInMonth(state.entries, month);
+  const done = monthEntries.reduce((s, e) => s + entryMinutes(e), 0);
+  return {
+    month, planned, done, remaining, plannedDays, withoutSchedule,
+    workedDays: new Set(monthEntries.map((e) => e.date)).size,
+  };
+}
+
+/** Heures effectuées par mois sur `count` mois se terminant à `endMonth` (ordre chronologique). */
+export function monthlySeries(entries, endMonth, count = 12) {
+  const totals = new Map();
+  for (const e of entries) {
+    const k = monthKey(e.date);
+    totals.set(k, (totals.get(k) ?? 0) + entryMinutes(e));
+  }
+  return Array.from({ length: count }, (_, i) => {
+    const month = addMonths(endMonth, i - count + 1);
+    return { month, minutes: totals.get(month) ?? 0 };
+  });
 }

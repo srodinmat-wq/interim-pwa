@@ -97,12 +97,25 @@ eux aussi modifiables. Points à confirmer dans la documentation :
   commun (y compris les débordements de nuit) ; sans horaires, un jour travaillé commun suffit.
   L'alerte n'empêche pas l'enregistrement. Les pointages qui se recoupent sont aussi signalés.
 
-## 6. Statut des missions
+## 6. Onglet Statistiques (récapitulatif mensuel)
+
+- **Prévues** : pour chaque mission, jours travaillés planifiés du mois × durée journalière
+  prévue (arrivée − départ − pause) ; un poste de nuit compte au jour de son début.
+  Les missions **sans horaires** ne sont pas comptées (elles sont signalées sous la carte).
+  Une mission dont le statut est forcé à « Terminée » ne compte plus d'heures prévues après
+  aujourd'hui.
+- **Effectuées** : somme des pointages datés du mois (heures réelles).
+- **Reste prévu** (mois en cours ou futur) : heures planifiées des jours à partir d'aujourd'hui
+  qui ne sont pas encore pointés. Pour un mois passé, la case affiche l'**écart** effectué − prévu.
+- **Courbe** : heures effectuées des 12 mois se terminant au mois affiché ; le mois en cours est
+  incomplet (point creux, segment en pointillé). Totaux et moyennes arrondis à l'heure.
+
+## 7. Statut des missions
 
 Par défaut **« Automatique »** : à venir avant le début, en cours entre les dates, terminée
 après la fin. Vous pouvez forcer l'un des trois statuts.
 
-## 7. Contenu des exports
+## 8. Contenu des exports
 
 - Note mensuelle : frontmatter limité à `mois` (texte), `heures_totales` (nombre décimal à point),
   `nb_missions` (missions dont la période recoupe le mois). Tableau : une ligne par jour pointé,
@@ -121,7 +134,7 @@ après la fin. Vous pouvez forcer l'un des trois statuts.
   Le lieu (nom et adresse) figure dans l'événement : le calendrier peut être synchronisé par
   iCloud ; ne l'utilisez pas si vous ne le souhaitez pas.
 
-## 8. Sécurité et confort
+## 9. Sécurité et confort
 
 - Verrouillage automatique : 60 s d'inactivité (fixe) et dès que la page est masquée. Ouvrir
   Obsidian, prendre un appel ou changer d'app verrouille donc l'app.

@@ -157,7 +157,7 @@ step('visite de toutes les pages');
     location.hash = '#/missions';
     setTimeout(() => resolve([...document.querySelectorAll('a[href^="#/missions/"]')].map((a) => a.getAttribute('href'))), 200);
   }));
-  const pages = ['#/agencies', '#/sites', '#/about', '#/backup', '#/settings', '#/more', '#/stats?annee=2026', '#/calendar?vue=mois', ...ids.slice(0, 2)];
+  const pages = ['#/agencies', '#/sites', '#/about', '#/backup', '#/settings', '#/more', '#/stats?mois=2026-11', '#/calendar?vue=mois', ...ids.slice(0, 2)];
   for (const p of pages) {
     await go(p);
     assert.ok(!(await bodyText()).includes('Erreur d’affichage'), `erreur d'affichage sur ${p}`);

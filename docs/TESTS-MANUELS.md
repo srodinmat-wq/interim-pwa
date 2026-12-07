@@ -60,7 +60,8 @@ Mot de passe de test conseillé : `ma phrase de test 2026` (à effacer ensuite v
 | D3 | Calendrier → Semaine, flèches ‹ › | Jours de la semaine, total, heures sup par agence |
 | D4 | Missions : rechercher « entrepot » (sans accent) | Les missions du lieu « Entrepôt Nord » |
 | D5 | Filtres : statut « Terminée », période | Liste filtrée, compteur à jour |
-| D6 | Stats | Heures par mois (toucher une barre affiche la valeur), par agence, par lieu ; « Voir le tableau » |
+| D6 | Stats (mois en cours) | Carte : heures **prévues**, **effectuées à ce jour**, **reste prévu**, barre de progression et % ; courbe des 12 derniers mois, dernier point creux et pointillé « en cours » ; toucher un mois affiche ses heures ; « Voir le tableau » |
+| D6b | Stats : flèche ‹ vers un mois passé | La 3ᵉ case devient « écart avec le prévu » (vert si positif, orange si négatif) ; répartition par agence et par lieu de ce mois |
 | D7 | Réglages iOS → Affichage → Taille du texte au maximum, revenir | Textes agrandis, rien de tronqué de façon gênante |
 | D8 | Passer l'iPhone en mode sombre | Interface sombre lisible |
 

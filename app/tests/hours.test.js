@@ -129,3 +129,75 @@ test('agrégats : par mois, par clé, sommes', () => {
   assert.equal(missionsInMonth([mission()], '2026-12').length, 0);
   assert.equal(missionsInMonth([mission()], '2026-11').length, 1);
 });
+
+// ---------------------------------------------------------------------------
+// Récapitulatif mensuel (onglet Statistiques)
+// ---------------------------------------------------------------------------
+import { monthPlan, monthlySeries } from '../www/js/lib/hours.js';
+
+const planState = (missionsList, entries = []) => ({ missions: missionsList, entries });
+
+test('récap mensuel : prévu, effectué, reste (mois en cours)', () => {
+  // Mission du 02/11 au 27/11, lun–ven, 7 h 30/j → 20 jours = 150 h prévues.
+  const entries = [
+    day('2026-11-02', '08:00', '16:00', 30),
+    day('2026-11-03', '08:00', '16:00', 30),
+    entry({ date: '2026-11-16', start: null, end: null, durationMinutes: 480 }),
+  ];
+  const r = monthPlan(planState([mission()], entries), '2026-11', '2026-11-16');
+  assert.equal(r.planned, 150 * H);
+  assert.equal(r.plannedDays, 20);
+  assert.equal(r.done, 450 + 450 + 480);
+  assert.equal(r.workedDays, 3);
+  // Jours prévus à partir du 16/11 : 10, dont le 16 déjà pointé → 9 × 7 h 30.
+  assert.equal(r.remaining, 9 * 450);
+  assert.deepEqual(r.withoutSchedule, []);
+});
+
+test('récap mensuel : mois passé (reste nul) et mois futur (reste = prévu)', () => {
+  const s = planState([mission()]);
+  assert.equal(monthPlan(s, '2026-11', '2026-12-07').remaining, 0);
+  const future = monthPlan(s, '2026-11', '2026-10-15');
+  assert.equal(future.remaining, future.planned);
+  assert.equal(future.done, 0);
+  const empty = monthPlan(s, '2027-03', '2026-12-07');
+  assert.deepEqual([empty.planned, empty.done, empty.remaining], [0, 0, 0]);
+});
+
+test('récap mensuel : mission à cheval sur deux années', () => {
+  const m = mission({ startDate: '2026-12-28', endDate: '2027-01-08' });
+  // Janvier 2027 : ven. 1er, puis lun. 4 → ven. 8 = 6 jours.
+  assert.equal(monthPlan(planState([m]), '2027-01', '2026-12-07').plannedDays, 6);
+  // Décembre 2026 : lun. 28 → jeu. 31 = 4 jours.
+  assert.equal(monthPlan(planState([m]), '2026-12', '2026-12-07').plannedDays, 4);
+});
+
+test('récap mensuel : poste de nuit compté au jour de début', () => {
+  const nuit = mission({ startDate: '2026-11-30', endDate: '2026-11-30', plannedStart: '22:00', plannedEnd: '06:00', plannedBreak: 0 });
+  assert.equal(monthPlan(planState([nuit]), '2026-11', '2026-11-01').planned, 8 * H);
+  assert.equal(monthPlan(planState([nuit]), '2026-12', '2026-11-01').planned, 0);
+});
+
+test('récap mensuel : mission sans horaires signalée, non comptée', () => {
+  const r = monthPlan(planState([mission({ plannedStart: null, plannedEnd: null })]), '2026-11', '2026-11-16');
+  assert.equal(r.planned, 0);
+  assert.equal(r.withoutSchedule.length, 1);
+});
+
+test('récap mensuel : mission forcée « Terminée » sans heures prévues après aujourd’hui', () => {
+  const r = monthPlan(planState([mission({ status: 'terminee' })]), '2026-11', '2026-11-16');
+  assert.equal(r.plannedDays, 11); // 02→06, 09→13, 16
+  assert.equal(r.remaining, 450); // seul le 16 (aujourd'hui) reste à pointer
+});
+
+test('courbe : 12 mois glissants, passage d’année, mois vides à 0', () => {
+  const entries = [day('2025-12-15', '08:00', '12:00'), day('2026-11-02', '08:00', '16:00'), day('2026-11-03', '08:00', '10:00'), day('2025-11-30', '08:00', '18:00')];
+  const s = monthlySeries(entries, '2026-11', 12);
+  assert.equal(s.length, 12);
+  assert.equal(s[0].month, '2025-12');
+  assert.equal(s[11].month, '2026-11');
+  assert.equal(s[0].minutes, 4 * H);
+  assert.equal(s[11].minutes, 10 * H);
+  assert.equal(s[5].minutes, 0);
+  assert.ok(!s.some((x) => x.month === '2025-11'), 'hors fenêtre');
+});

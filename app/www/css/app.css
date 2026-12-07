@@ -341,12 +341,35 @@ details.week > summary { padding: 0 1rem; color: var(--text); }
 
 /* ---------- Statistiques (une série, une teinte) ---------- */
 
-.col-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; align-items: end; height: 11rem; padding: 1rem 0.75rem 0.25rem; }
-.col { display: grid; grid-template-rows: 1fr auto; height: 100%; padding: 0; background: none; border: 0; font: inherit; color: var(--muted); cursor: pointer; min-width: 0; }
-.col-track { display: flex; align-items: flex-end; height: 100%; border-bottom: 1px solid var(--border); }
-.col-bar { display: block; width: 100%; min-height: 0; background: var(--series-1); border-radius: 4px 4px 0 0; }
-.col.active .col-bar { filter: brightness(1.15); outline: 2px solid var(--text); outline-offset: 1px; }
-.col-label { font-size: 0.7em; padding-top: 0.2rem; text-align: center; }
+/* Récapitulatif du mois */
+.recap { background: var(--card); border-radius: var(--radius); padding: 0.9rem; margin: 0.75rem 0; display: grid; gap: 0.7rem; }
+.recap-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.recap-tile { background: var(--bg); border-radius: 10px; padding: 0.6rem 0.4rem; text-align: center; display: grid; gap: 0.15rem; align-content: center; }
+.recap-tile strong { font-size: 1.3em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.recap-tile span { color: var(--muted); font-size: 0.75em; }
+.recap-main { background: var(--accent-soft); }
+.recap-main strong { color: var(--accent); font-size: 1.5em; }
+.recap-ok strong { color: var(--ok); }
+.recap-warn strong { color: var(--warn); }
+.recap-line { margin: 0; text-align: center; color: var(--muted); font-size: 0.85em; }
+.recap-badge { margin-left: 0.4rem; vertical-align: middle; }
+.progress { height: 12px; background: var(--free); border-radius: 6px; overflow: hidden; }
+.progress-fill { display: block; height: 100%; background: var(--series-1); border-radius: 6px; }
+
+/* Courbe des 12 derniers mois (SVG, une série) */
+.chart-wrap { padding: 0.5rem 0.5rem 0; }
+.line-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.lc-grid { stroke: var(--border); stroke-width: 1; }
+.lc-base { stroke: var(--muted); stroke-width: 1; }
+.lc-axis { fill: var(--muted); font-size: 10px; font-family: inherit; }
+.lc-year { font-size: 9px; }
+.lc-line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lc-partial { stroke-dasharray: 4 4; }
+.lc-dot { fill: var(--series-1); stroke: var(--card); stroke-width: 2; }
+.lc-dot-partial { fill: var(--card); stroke: var(--series-1); }
+.lc-dot.lc-active { stroke: var(--text); stroke-width: 2.5; }
+.lc-label { fill: var(--text); font-size: 11px; font-weight: 700; font-family: inherit; }
+.lc-hit { fill: transparent; cursor: pointer; }
 .chart-caption { text-align: center; color: var(--muted); font-size: 0.85em; margin: 0.25rem 0 0.5rem; min-height: 1.4em; }
 .table-view { padding: 0 1rem 0.5rem; }
 .table-view table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
@@ -396,5 +419,6 @@ details.week > summary { padding: 0 1rem; color: var(--text); }
 .toast-error { background: var(--danger); color: #fff; border-radius: 12px; }
 
 @media (forced-colors: active) {
-  .cal-bars .cal-bar, .dot, .col-bar, .ranked-fill { forced-color-adjust: none; background: CanvasText; }
+  .cal-bars .cal-bar, .dot, .progress-fill, .ranked-fill { forced-color-adjust: none; background: CanvasText; }
+  .lc-line { stroke: CanvasText; } .lc-dot { fill: CanvasText; }
 }

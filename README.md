@@ -268,4 +268,6 @@ pointages donnent les heures **réelles** (l'écart est affiché).
   puis au-delà ; seuils réglables ; base par agence (défaut), par mission ou globale. Un poste
   est rattaché à la semaine de son jour de début ; les heures sup sont attribuées au jour qui
   franchit le seuil.
+- Statistiques : pour le mois choisi, heures **prévues** (planning), **effectuées** (pointages) et
+  **reste prévu** (ou écart pour un mois passé), avec la courbe des 12 derniers mois.
 - Détails et cas limites : [docs/HYPOTHESES.md](docs/HYPOTHESES.md).
