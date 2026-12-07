@@ -67,8 +67,11 @@ fiables, utilisez **Exporter → Rappels dans Calendrier (.ics)** (étape 5).
 
 ## 6. Mises à jour
 
-Quand une nouvelle version est déployée, un bandeau « Nouvelle version disponible » apparaît au
-lancement : touchez **Mettre à jour**. Vos données sont conservées.
+Automatiques : ouvrez simplement l'app. Si une nouvelle version est en ligne, elle se télécharge
+puis l'app se recharge d'elle-même sur l'écran de verrouillage (quelques secondes). Si vous étiez
+en train de l'utiliser, un bandeau « Mise à jour installée » apparaît : la nouvelle version
+s'applique au prochain verrouillage, ou tout de suite avec « Redémarrer ». Vos données sont
+conservées. Version installée : Plus → Sécurité et confidentialité (en bas).
 
 ## 7. Désinstaller
 

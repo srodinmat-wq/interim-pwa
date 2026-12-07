@@ -143,9 +143,12 @@ de build ne fournit pas Rust ni wasm-pack : l'envoi direct est plus simple.)
 
 ### Mettre à jour l'application
 
-`build.sh` estampille `sw.js` avec un identifiant de version neuf. Au lancement suivant,
-l'app affiche « Nouvelle version disponible — Mettre à jour » ; les modifications en cours
-sont enregistrées avant le rechargement.
+Chaque push sur `main` redéploie l'app ; `build.sh` donne à `sw.js` un identifiant de version
+neuf. Sur l'iPhone, la mise à jour est **automatique** : à l'ouverture (ou au retour au premier
+plan), l'app télécharge la nouvelle version ; si elle est verrouillée, elle se recharge aussitôt,
+sinon elle affiche « Mise à jour installée » et l'applique au prochain verrouillage (ou tout de
+suite avec « Redémarrer »). Les données ne sont jamais touchées. La version installée est
+indiquée dans Plus → Sécurité et confidentialité.
 
 ## Installation sur iPhone
 

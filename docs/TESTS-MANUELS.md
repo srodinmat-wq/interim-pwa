@@ -119,7 +119,8 @@ Prérequis : Obsidian installé, coffre dans iCloud, nom du coffre saisi dans R�
 | # | Action | Résultat attendu |
 |---|---|---|
 | I1 | Mode avion, fermer l'app de force, la relancer | L'app démarre, se déverrouille, tout fonctionne (sauf l'ouverture de Plans) |
-| I2 | Déployer une nouvelle version, relancer l'app | Bandeau « Nouvelle version disponible » → Mettre à jour → données intactes |
+| I2 | Déployer une nouvelle version, rouvrir l'app (écran verrouillé) | Rechargement automatique en quelques secondes ; Plus → Sécurité affiche la nouvelle version ; données intactes |
+| I2b | Déployer une version pendant que l'app est déverrouillée, puis revenir au premier plan | Bandeau « Mise à jour installée » ; « Redémarrer » (ou le prochain verrouillage) applique la version |
 | I3 | (Mac) Safari → Développement → iPhone → Intérim → Stockage → IndexedDB | Un seul enregistrement `{format, bytes}`, rien de lisible ; Stockage local vide |
 | I4 | (Mac) Inspecteur → Réseau, utiliser l'app | Aucune requête hors de l'adresse de l'app |
 | I5 | Réglages → Localisation désactivée ; fiche d'un lieu | Pas de bouton de localisation, aucune demande d'autorisation |

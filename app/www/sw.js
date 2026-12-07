@@ -59,9 +59,14 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))),
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })));
+    // Mise à jour automatique : dès que la nouvelle version est entièrement en
+    // cache, elle remplace l'ancienne. La page décide ensuite quand recharger
+    // (tout de suite si l'app est verrouillée, sinon au prochain verrouillage).
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -71,10 +76,6 @@ self.addEventListener('activate', (event) => {
     }
     await self.clients.claim();
   })());
-});
-
-self.addEventListener('message', (event) => {
-  if (event.data?.type === 'skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
