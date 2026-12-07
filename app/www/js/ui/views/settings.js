@@ -1,8 +1,9 @@
-// Réglages : heures sup, Obsidian, rappels, valeurs par défaut, localisation,
-// mot de passe, effacement.
+// Réglages simplifiés, façon iOS : groupes courts, interrupteurs, enregistrement
+// automatique à chaque modification (pas de bouton « Enregistrer »).
+// Les réglages rarement utiles sont repliés sous « Avancé ».
 import { h } from '../dom.js';
 import {
-  page, section, field, input, select, checkbox, button, readForm, showErrors, toast, notice, busy, confirmDialog,
+  page, field, input, select, toggle, button, toast, notice, busy, confirmDialog,
 } from '../components.js';
 import { validateSettings } from '../../lib/validate.js';
 import { OVERTIME_SCOPES, DEFAULT_NEW_TEMPLATE, DEFAULT_ADVANCED_TEMPLATE } from '../../lib/model.js';
@@ -11,106 +12,135 @@ import * as session from '../../session.js';
 import { MIN_PASSWORD } from './lock.js';
 import { isStandalone, notificationState, testNotification } from '../notify.js';
 
-function remindersInfo() {
+// Sections repliables ouvertes (conservées entre deux affichages, en mémoire).
+const openDetails = new Set();
+
+function block(title, footer, ...children) {
+  return h('section', { class: 'group' },
+    title ? h('h2', { class: 'group-title' }, title) : null,
+    h('div', { class: 'group-body settings-body' }, ...children),
+    footer ? h('p', { class: 'group-footer' }, footer) : null);
+}
+
+function disclosure(id, title, ...children) {
+  const d = h('details', { class: 'settings-more', open: openDetails.has(id) }, h('summary', {}, title), ...children);
+  d.addEventListener('toggle', () => { if (d.open) openDetails.add(id); else openDetails.delete(id); });
+  return d;
+}
+
+/** Lit le formulaire « a.b » → { a: { b } } et l'enregistre s'il est valide. */
+function saveForm(ctx, form, status) {
+  const nested = {};
+  for (const el of form.elements) {
+    if (!el.name || el.disabled) continue;
+    const isList = el.name.endsWith('[]');
+    const path = (isList ? el.name.slice(0, -2) : el.name).split('.');
+    let target = nested;
+    while (path.length > 1) {
+      target = (target[path[0]] ??= {});
+      path.shift();
+    }
+    const key = path[0];
+    if (isList) { target[key] ??= []; if (el.checked) target[key].push(el.value); }
+    else target[key] = el.type === 'checkbox' ? el.checked : el.value;
+  }
+  const r = validateSettings(nested);
+  for (const f of form.querySelectorAll('.field')) {
+    const msg = r.errors[f.dataset.field] ?? '';
+    f.querySelector('.error').textContent = msg;
+    f.classList.toggle('has-error', Boolean(msg));
+  }
+  if (!r.ok) { status.textContent = 'À corriger'; return null; }
+  ctx.mutate((s) => { s.settings = r.value; }, { render: false });
+  status.textContent = 'Enregistré';
+  clearTimeout(status.timer);
+  status.timer = setTimeout(() => { status.textContent = ''; }, 1800);
+  return r.value;
+}
+
+function reminderInfo() {
   const st = notificationState();
-  const lines = [];
-  if (!isStandalone()) lines.push('L’app n’est pas installée sur l’écran d’accueil : iOS n’autorise pas les notifications dans Safari.');
-  if (st === 'unsupported') lines.push('Notifications non prises en charge par ce navigateur.');
-  if (st === 'denied') lines.push('Notifications refusées : réactivez-les dans Réglages iOS → Notifications → Intérim.');
-  lines.push('Une PWA ne tourne pas en arrière-plan : ces rappels ne s’affichent que lorsque l’app est ouverte et déverrouillée. Pour être prévenu à coup sûr, exportez le calendrier .ics (onglet Exporter).');
-  return notice(lines.join(' '), 'info');
+  if (!isStandalone()) return 'Installez l’app sur l’écran d’accueil pour recevoir des notifications.';
+  if (st === 'denied') return 'Notifications refusées : Réglages iOS → Notifications → Intérim.';
+  if (st === 'unsupported') return 'Notifications non prises en charge.';
+  return 'Affichés quand l’app est ouverte. Pour des alarmes fiables, exportez le calendrier .ics (Profil → Exporter).';
 }
 
 export function settingsView(ctx) {
-  const { state } = ctx;
-  const s = state.settings;
-  const scopeOptions = Object.entries(OVERTIME_SCOPES).map(([value, label]) => ({ value, label }));
+  const s = ctx.state.settings;
+  const status = h('span', { class: 'save-status', 'aria-live': 'polite' });
+  const scopes = Object.entries(OVERTIME_SCOPES).map(([value, label]) => ({ value, label }));
+  const advWarning = notice('Vérifiez la syntaxe Advanced URI dans la documentation du plugin avant de l’activer (voir docs/HYPOTHESES.md).', 'warn');
+  advWarning.hidden = !s.obsidian.advancedEnabled;
 
-  const advToggle = checkbox('obsidian.advancedEnabled', 'Utiliser le plugin Advanced URI (écrire dans une note existante, découper les longs contenus)', s.obsidian.advancedEnabled);
-  const form = h('form', { class: 'form', novalidate: true },
-    section('Heures supplémentaires',
+  const form = h('form', { class: 'form settings', novalidate: true },
+    block('Pointage', 'Les journées prévues sont comptées dès qu’elles sont terminées. Supprimez un pointage pour une absence : il ne revient pas.',
+      toggle('autoFill', 'Pointage automatique', s.autoFill),
       h('div', { class: 'field-row' },
-        field('Seuil 1 (h/semaine)', input('overtime.threshold1', String(s.overtime.threshold1), { inputmode: 'decimal' }), { name: 'threshold1' }),
-        field('Seuil 2 (h/semaine)', input('overtime.threshold2', String(s.overtime.threshold2), { inputmode: 'decimal' }), { name: 'threshold2' })),
-      field('Base de calcul', select('overtime.scope', scopeOptions, s.overtime.scope),
-        { hint: 'Règle légale par défaut : au-delà de 35 h, puis de 43 h, par semaine civile (lundi–dimanche).' })),
+        field('Arrivée', input('defaults.plannedStart', s.defaults.plannedStart, { type: 'time' })),
+        field('Départ', input('defaults.plannedEnd', s.defaults.plannedEnd, { type: 'time' }))),
+      field('Pause par défaut (min)', input('defaults.plannedBreak', String(s.defaults.plannedBreak), { type: 'number', inputmode: 'numeric', min: 0, max: 720, step: 5 }), { name: 'defaultBreak' }),
+      h('fieldset', { class: 'field', dataset: { field: 'defaultWorkDays' } }, h('legend', {}, 'Jours travaillés par défaut'),
+        h('div', { class: 'chips' }, WEEKDAYS_LETTER.map((l, i) => h('label', { class: 'chip' },
+          h('input', { type: 'checkbox', name: 'defaults.workDays[]', value: String(i + 1), checked: s.defaults.workDays.includes(i + 1) }),
+          h('span', { 'aria-label': ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][i] }, l)))),
+        h('small', { class: 'error' }))),
 
-    section('Obsidian',
-      field('Nom du coffre (vault)', input('obsidian.vault', s.obsidian.vault, { maxlength: 100, autocapitalize: 'off', spellcheck: 'false' }), { name: 'vault', hint: 'Exactement comme affiché dans Obsidian.' }),
-      checkbox('obsidian.exportDetail', 'Proposer aussi une fiche par mission (Missions/Detail/)', s.obsidian.exportDetail),
-      field('Longueur maximale d’un lien (caractères)', input('obsidian.maxUriLength', String(s.obsidian.maxUriLength), { type: 'number', inputmode: 'numeric', min: 1000, max: 1000000, step: 500 }), { name: 'maxUriLength', hint: 'Au-delà : découpage (Advanced URI) ou partage du fichier.' }),
-      advToggle,
-      notice('La syntaxe Advanced URI pré-remplie n’a pas pu être vérifiée dans la documentation du plugin. Comparez-la à la page « Writing » de sa documentation avant de l’activer (voir docs/HYPOTHESES.md).', 'warn'),
-      h('details', { class: 'advanced' }, h('summary', {}, 'Modèles de liens (avancé)'),
-        field('Création de note', input('obsidian.newTemplate', s.obsidian.newTemplate, { autocapitalize: 'off', spellcheck: 'false' }), { name: 'newTemplate', hint: 'Variables : {vault} {file} {content}' }),
-        field('Advanced URI', input('obsidian.advancedTemplate', s.obsidian.advancedTemplate, { autocapitalize: 'off', spellcheck: 'false' }), { name: 'advancedTemplate', hint: 'Variables : {vault} {filepath} {data} {mode}' }),
+    block('Heures supplémentaires', 'Règle légale par défaut : au-delà de 35 h puis de 43 h par semaine (lundi–dimanche).',
+      h('div', { class: 'field-row' },
+        field('Seuil 1 (h)', input('overtime.threshold1', String(s.overtime.threshold1), { inputmode: 'decimal' }), { name: 'threshold1' }),
+        field('Seuil 2 (h)', input('overtime.threshold2', String(s.overtime.threshold2), { inputmode: 'decimal' }), { name: 'threshold2' })),
+      field('Calcul', select('overtime.scope', scopes, s.overtime.scope))),
+
+    block('Rappels', reminderInfo(),
+      toggle('reminders.enabled', 'Notifications', s.reminders.enabled),
+      toggle('reminders.dayBefore', 'La veille d’une mission', s.reminders.dayBefore),
+      field('À partir de', input('reminders.dayBeforeTime', s.reminders.dayBeforeTime, { type: 'time' })),
+      toggle('reminders.hourBefore', 'Une heure avant', s.reminders.hourBefore),
+      toggle('reminders.everyDay', 'Chaque jour travaillé', s.reminders.everyDay, { hint: 'Sinon : premier jour de la mission seulement.' }),
+      button('Tester une notification', { kind: 'link', onClick: async () => toast(await testNotification()) })),
+
+    block('Obsidian', 'Seuls dates, horaires, heures, lieux, agences et statuts sont envoyés.',
+      field('Nom du coffre', input('obsidian.vault', s.obsidian.vault, { maxlength: 100, autocapitalize: 'off', spellcheck: 'false', placeholder: 'Exactement comme dans Obsidian' }), { name: 'vault' }),
+      toggle('obsidian.exportDetail', 'Une fiche par mission', s.obsidian.exportDetail),
+      disclosure('obsidian', 'Avancé',
+        field('Longueur maximale d’un lien', input('obsidian.maxUriLength', String(s.obsidian.maxUriLength), { type: 'number', inputmode: 'numeric', min: 1000, max: 1000000, step: 500 }), { name: 'maxUriLength' }),
+        toggle('obsidian.advancedEnabled', 'Plugin Advanced URI', s.obsidian.advancedEnabled, { hint: 'Remplace la note existante et découpe les longs contenus.' }),
+        advWarning,
+        field('Modèle « nouvelle note »', input('obsidian.newTemplate', s.obsidian.newTemplate, { autocapitalize: 'off', spellcheck: 'false' }), { name: 'newTemplate' }),
+        field('Modèle Advanced URI', input('obsidian.advancedTemplate', s.obsidian.advancedTemplate, { autocapitalize: 'off', spellcheck: 'false' }), { name: 'advancedTemplate' }),
         h('div', { class: 'field-row' },
-          field('Mode « remplacer »', input('obsidian.modeOverwrite', s.obsidian.modeOverwrite, { autocapitalize: 'off' }), { name: 'modeOverwrite' }),
-          field('Mode « ajouter »', input('obsidian.modeAppend', s.obsidian.modeAppend, { autocapitalize: 'off' }), { name: 'modeAppend' })),
-        button('Rétablir les modèles par défaut', {
-          kind: 'secondary',
+          field('Mode remplacer', input('obsidian.modeOverwrite', s.obsidian.modeOverwrite, { autocapitalize: 'off' }), { name: 'modeOverwrite' }),
+          field('Mode ajouter', input('obsidian.modeAppend', s.obsidian.modeAppend, { autocapitalize: 'off' }), { name: 'modeAppend' })),
+        button('Rétablir les modèles', {
+          kind: 'link',
           onClick: () => {
             form.elements['obsidian.newTemplate'].value = DEFAULT_NEW_TEMPLATE;
             form.elements['obsidian.advancedTemplate'].value = DEFAULT_ADVANCED_TEMPLATE;
             form.elements['obsidian.modeOverwrite'].value = 'overwrite';
             form.elements['obsidian.modeAppend'].value = 'append';
+            saveForm(ctx, form, status);
           },
         }))),
 
-    section('Rappels',
-      checkbox('reminders.enabled', 'Activer les notifications de rappel', s.reminders.enabled),
-      checkbox('reminders.dayBefore', 'La veille d’une mission', s.reminders.dayBefore),
-      field('À partir de', input('reminders.dayBeforeTime', s.reminders.dayBeforeTime, { type: 'time' })),
-      checkbox('reminders.hourBefore', 'Une heure avant le début', s.reminders.hourBefore),
-      checkbox('reminders.everyDay', 'Chaque jour travaillé (sinon : premier jour seulement)', s.reminders.everyDay),
-      remindersInfo(),
-      h('div', { class: 'pad' }, button('Tester une notification', { kind: 'secondary', onClick: async () => toast(await testNotification()) }))),
+    block('Confidentialité', 'La position n’est demandée que lorsque vous touchez « Utiliser ma position » sur la fiche d’un lieu.',
+      toggle('geolocation', 'Localisation des lieux', s.geolocation)));
 
-    section('Nouvelles missions',
-      h('div', { class: 'field-row' },
-        field('Arrivée', input('defaults.plannedStart', s.defaults.plannedStart, { type: 'time' })),
-        field('Départ', input('defaults.plannedEnd', s.defaults.plannedEnd, { type: 'time' }))),
-      field('Pause (minutes)', input('defaults.plannedBreak', String(s.defaults.plannedBreak), { type: 'number', inputmode: 'numeric', min: 0, max: 720, step: 5 }), { name: 'defaultBreak' }),
-      h('fieldset', { class: 'field', dataset: { field: 'defaultWorkDays' } }, h('legend', {}, 'Jours travaillés'),
-        h('div', { class: 'chips' }, WEEKDAYS_LETTER.map((l, i) => h('label', { class: 'chip' },
-          h('input', { type: 'checkbox', name: 'defaults.workDays[]', value: String(i + 1), checked: s.defaults.workDays.includes(i + 1) }),
-          h('span', {}, l)))),
-        h('small', { class: 'error' }))),
-
-    section('Localisation',
-      checkbox('geolocation', 'Permettre de relever la position d’un lieu (demandée seulement quand vous touchez le bouton)', s.geolocation)),
-
-    h('div', { class: 'form-actions' }, button('Enregistrer les réglages', { type: 'submit', className: 'btn-block' })));
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    // La demande d'autorisation doit partir du geste de l'utilisateur, avant tout « await ».
-    const wantNotif = form.elements['reminders.enabled'].checked;
-    const permission = wantNotif && notificationState() === 'default' && isStandalone()
-      ? Notification.requestPermission() : null;
-
-    const flat = readForm(form);
-    const nested = {};
-    for (const [k, v] of Object.entries(flat)) {
-      const [group, key] = k.split('.');
-      if (key) (nested[group] ??= {})[key] = v;
-      else nested[group] = v;
+  form.addEventListener('submit', (e) => e.preventDefault());
+  form.addEventListener('change', (e) => {
+    const t = e.target;
+    // L'autorisation des notifications se demande pendant le geste de l'utilisateur.
+    if (t.name === 'reminders.enabled' && t.checked && notificationState() === 'default' && isStandalone()) {
+      Notification.requestPermission().then((res) => { if (res !== 'granted') toast('Notifications non autorisées.'); });
     }
-    const r = validateSettings(nested);
-    if (showErrors(form, r.errors)) return;
-    ctx.mutate((st) => { st.settings = r.value; });
-    if (permission) {
-      const res = await permission;
-      toast(res === 'granted' ? 'Réglages enregistrés. Notifications autorisées.' : 'Réglages enregistrés. Notifications non autorisées.');
-    } else {
-      toast('Réglages enregistrés.');
-    }
+    if (t.name === 'obsidian.advancedEnabled') advWarning.hidden = !t.checked;
+    saveForm(ctx, form, status);
   });
 
-  return page({ title: 'Réglages', back: '#/more' }, form, passwordSection(), dangerSection(ctx));
+  return page({ title: 'Réglages', back: '#/profil', action: status }, form, securitySection(), dangerSection());
 }
 
-function passwordSection() {
+function securitySection() {
   const error = h('p', { class: 'lock-error', role: 'alert' });
   const pw = (name, autocomplete) => input(name, '', { type: 'password', autocomplete, autocapitalize: 'off', spellcheck: 'false' });
   const form = h('form', { class: 'form', novalidate: true },
@@ -137,19 +167,20 @@ function passwordSection() {
       hide();
     }
   });
-  return section('Mot de passe', form);
+  return h('section', { class: 'group' }, h('h2', { class: 'group-title' }, 'Sécurité'),
+    h('div', { class: 'group-body settings-body' }, disclosure('password', 'Changer le mot de passe', form)));
 }
 
 function dangerSection() {
-  return section('Zone de danger', h('div', { class: 'pad' },
-    h('p', { class: 'hint' }, 'Efface définitivement toutes les données de cet appareil. Faites d’abord une sauvegarde.'),
-    button('Effacer toutes les données', {
-      kind: 'danger',
-      onClick: async () => {
-        if (!await confirmDialog('Toutes les données de cet appareil seront supprimées définitivement.', { title: 'Tout effacer ?', ok: 'Effacer', danger: true, typeToConfirm: 'EFFACER' })) return;
-        await session.destroy();
-        location.hash = '#/missions';
-        location.reload();
-      },
-    })));
+  return h('section', { class: 'group' },
+    h('div', { class: 'group-body settings-body' },
+      button('Effacer toutes les données', {
+        kind: 'link', className: 'danger-text',
+        onClick: async () => {
+          if (!await confirmDialog('Toutes les données de cet appareil seront supprimées définitivement. Faites d’abord une sauvegarde.', { title: 'Tout effacer ?', ok: 'Effacer', danger: true, typeToConfirm: 'EFFACER' })) return;
+          await session.destroy();
+          location.hash = '#/accueil';
+          location.reload();
+        },
+      })));
 }

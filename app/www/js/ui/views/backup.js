@@ -79,7 +79,7 @@ export function backupView(ctx) {
     ctx.navigate('#/missions');
   });
 
-  return page({ title: 'Sauvegarde', back: '#/more' },
+  return page({ title: 'Sauvegarde', back: '#/profil' },
     section('Exporter une sauvegarde chiffrée', exportForm),
     section('Restaurer une sauvegarde', importForm),
     h('p', { class: 'hint pad' }, 'Conseil : faites une sauvegarde chaque mois et conservez-la dans Fichiers. Sans sauvegarde, une perte de l’iPhone ou un effacement des données de Safari fait tout perdre.'));

@@ -15,8 +15,16 @@
 //             – saisie « horaires » : start/end/breakMinutes renseignés, durationMinutes = null
 //             – saisie « durée »    : durationMinutes renseigné, start/end = null
 // Settings  voir defaultSettings()
+// Profile   { firstName, lastName, job } — privé, jamais exporté
+//
+// Champs ajoutés sans changer de version (valeurs par défaut à la lecture) :
+//   Mission.autoUntil  dernier jour traité par le pointage automatique (ou null)
+//   TimeEntry.auto     true si le pointage a été créé automatiquement
+//   Settings.autoFill  pointage automatique des journées prévues terminées
 //
 // L'état complet est sérialisé en JSON puis chiffré d'un seul bloc par crypto-core.
+
+import { todayLocal } from './dates.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -43,6 +51,8 @@ export const DEFAULT_ADVANCED_TEMPLATE = 'obsidian://adv-uri?vault={vault}&filep
 
 export function defaultSettings() {
   return {
+    // Pointage automatique : une journée prévue est comptée dès que son horaire est passé.
+    autoFill: true,
     overtime: { threshold1: 35, threshold2: 43, scope: 'agency' },
     obsidian: {
       vault: '',
@@ -60,6 +70,10 @@ export function defaultSettings() {
   };
 }
 
+export function emptyProfile() {
+  return { firstName: '', lastName: '', job: '' };
+}
+
 export function emptyState() {
   return {
     version: SCHEMA_VERSION,
@@ -68,6 +82,8 @@ export function emptyState() {
     missions: [],
     entries: [],
     settings: defaultSettings(),
+    profile: emptyProfile(),
+    createdAt: todayLocal(),
     // Clés des rappels déjà affichés : { "missionId:veille": "2026-11-30" }
     notified: {},
   };

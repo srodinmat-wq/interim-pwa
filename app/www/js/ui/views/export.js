@@ -113,7 +113,7 @@ export function exportView(ctx) {
   };
   const year = month.slice(0, 4);
 
-  return page({ title: 'Exporter' },
+  return page({ title: 'Exporter', back: '#/profil' },
     h('div', { class: 'cal-nav' },
       h('a', { class: 'btn btn-secondary btn-small', href: nav(addMonths(month, -1)), 'aria-label': 'Mois précédent' }, '‹'),
       h('h2', { class: 'cal-title' }, monthLabel(month)),

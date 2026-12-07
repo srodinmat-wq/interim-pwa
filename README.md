@@ -4,6 +4,11 @@ PWA personnelle, installable sur iPhone depuis Safari, qui centralise vos missio
 (agences, lieux, missions, pointage des heures, heures supplémentaires, calendrier,
 statistiques) et les exporte vers votre coffre Obsidian.
 
+L'app s'ouvre sur un **tableau de bord** (mois en cours, semaine, journée), avec une barre
+d'onglets flottante **Accueil · Planning · Stats · Profil** et un bouton **+** (pointer,
+nouvelle mission, importer depuis le Calendrier iOS). Les journées prévues sont **pointées
+automatiquement** une fois terminées.
+
 - **Aucun serveur, aucun compte, aucun traceur.** Les données restent sur l'iPhone.
 - **Tout est chiffré avant d'être écrit** (Argon2id + AES-256-GCM), par un module Rust compilé en WebAssembly.
 - **Interface en français**, mode sombre, Dynamic Type, utilisable d'une main.
@@ -11,6 +16,7 @@ statistiques) et les exporte vers votre coffre Obsidian.
 
 > Documents complémentaires :
 > [Installation sur iPhone](docs/INSTALL-IPHONE.md) ·
+> [Import depuis le Calendrier iOS](docs/RACCOURCI-CALENDRIER.md) ·
 > [Scénario de test manuel](docs/TESTS-MANUELS.md) ·
 > [Hypothèses à valider](docs/HYPOTHESES.md)
 
@@ -49,15 +55,18 @@ interim-pwa/
 │           ├── crypto-worker.js  # worker : charge le WASM, détient le mot de passe
 │           ├── lib/              # logique métier pure (testée)
 │           │   ├── dates.js  time.js  hours.js  overlap.js  filters.js
+│           │   ├── autofill.js  calendar-import.js
 │           │   ├── markdown.js  obsidian.js  csv.js  ics.js  reminders.js
 │           │   └── model.js  validate.js
 │           └── ui/               # interface (DOM sans innerHTML)
 │               ├── dom.js components.js icons.js format.js share.js
 │               ├── notify.js updates.js backup-io.js
-│               └── views/        # lock, missions, entries, calendar, stats,
-│                                 # export, directory, backup, settings, more
+│               └── views/        # lock, dashboard, missions, entries, calendar,
+│                                 # stats, profile, import, export, directory,
+│                                 # backup, settings
 └── docs/
     ├── INSTALL-IPHONE.md
+    ├── RACCOURCI-CALENDRIER.md
     ├── TESTS-MANUELS.md
     └── HYPOTHESES.md
 ```
@@ -257,7 +266,8 @@ Settings (unique)
 | **Site** | id, name (unique), address, contactName, contactPhone, instructions, geo `{lat, lon}` ou null |
 | **Mission** | id, agencyId → Agency, siteId → Site, position, startDate, endDate, plannedStart, plannedEnd, plannedBreak, workDays `[1..7]`, status `auto \| a_venir \| en_cours \| terminee`, contractNumber, notes |
 | **TimeEntry** | id, missionId → Mission, date, start, end, breakMinutes, durationMinutes (saisie directe), note |
-| **Settings** | overtime `{threshold1, threshold2, scope}`, obsidian `{vault, exportDetail, maxUriLength, modèles…}`, reminders, geolocation, defaults |
+| **Settings** | autoFill, overtime `{threshold1, threshold2, scope}`, obsidian `{vault, exportDetail, maxUriLength, modèles…}`, reminders, geolocation, defaults |
+| **Profile** | firstName, lastName, job (privé, jamais exporté) |
 
 Règles : une agence ou un lieu utilisé par une mission ne peut pas être supprimé ; supprimer une
 mission supprime ses pointages. Le planning de la mission donne les heures **prévues** ; les
@@ -271,6 +281,8 @@ pointages donnent les heures **réelles** (l'écart est affiché).
   puis au-delà ; seuils réglables ; base par agence (défaut), par mission ou globale. Un poste
   est rattaché à la semaine de son jour de début ; les heures sup sont attribuées au jour qui
   franchit le seuil.
+- Pointage automatique : une journée prévue est comptée dès que son horaire de fin est passé
+  (désactivable). Un pointage supprimé (absence) ne revient pas.
 - Statistiques : pour le mois choisi, heures **prévues** (planning), **effectuées** (pointages) et
   **reste prévu** (ou écart pour un mois passé), avec la courbe des 12 derniers mois.
 - Détails et cas limites : [docs/HYPOTHESES.md](docs/HYPOTHESES.md).

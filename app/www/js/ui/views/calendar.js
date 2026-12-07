@@ -11,7 +11,7 @@ import { isPlannedDay, entryMinutes, compareEntries } from '../../lib/hours.js';
 import { formatDuration, formatHours } from '../../lib/time.js';
 import { scheduleLabel } from '../../lib/markdown.js';
 import { OVERTIME_SCOPES } from '../../lib/model.js';
-import { agencyColor, agencyName, siteName } from '../format.js';
+import { agencyColor, agencyName, siteName, planningTabs } from '../format.js';
 
 let selectedDay = null;
 export function resetCalendar() { selectedDay = null; }
@@ -190,8 +190,9 @@ export function calendarView(ctx) {
     ? monthLabel(monthKey(anchor))
     : `${Number(ws.slice(8))} ${ws.slice(5, 7) === we.slice(5, 7) ? '' : MONTHS[Number(ws.slice(5, 7)) - 1]} – ${Number(we.slice(8))} ${MONTHS[Number(we.slice(5, 7)) - 1]}`.replace(/\s+/g, ' ');
 
-  return page({ title: 'Calendrier' },
-    h('div', { class: 'segmented nav-seg', role: 'tablist' },
+  return page({ title: 'Planning', large: true },
+    planningTabs('calendar'),
+    h('div', { class: 'segmented segmented-sm', role: 'tablist', 'aria-label': 'Affichage' },
       h('a', { href: link('mois', anchor), role: 'tab', 'aria-selected': mode === 'mois' ? 'true' : 'false', class: mode === 'mois' ? 'on' : '' }, 'Mois'),
       h('a', { href: link('semaine', anchor), role: 'tab', 'aria-selected': mode === 'semaine' ? 'true' : 'false', class: mode === 'semaine' ? 'on' : '' }, 'Semaine')),
     h('div', { class: 'cal-nav' },

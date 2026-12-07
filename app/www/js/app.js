@@ -2,17 +2,21 @@
 // automatique, rafraîchissement après modification.
 import { h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
-import { toast, closeOverlays } from './ui/components.js';
+import { toast, closeOverlays, actionSheet } from './ui/components.js';
 import * as session from './session.js';
 import { overtimeForState } from './lib/hours.js';
 import { todayLocal } from './lib/dates.js';
+import { autoFillPlan } from './lib/autofill.js';
+import { newId } from './lib/model.js';
 import { renderUnlock, renderSetup } from './ui/views/lock.js';
 import { listView, detailView, formView, resetFilters } from './ui/views/missions.js';
 import { entryFormView } from './ui/views/entries.js';
 import { calendarView, resetCalendar } from './ui/views/calendar.js';
 import { statsView } from './ui/views/stats.js';
 import { exportView } from './ui/views/export.js';
-import { moreView, aboutView } from './ui/views/more.js';
+import { profileView, profileEditView, aboutView } from './ui/views/profile.js';
+import { dashboardView } from './ui/views/dashboard.js';
+import { importView, resetImport } from './ui/views/import.js';
 import { agenciesView, agencyFormView, sitesView, siteFormView } from './ui/views/directory.js';
 import { backupView } from './ui/views/backup.js';
 import { settingsView } from './ui/views/settings.js';
@@ -20,34 +24,40 @@ import { checkReminders } from './ui/notify.js';
 
 export const AUTO_LOCK_MS = 60_000;
 
+// Quatre onglets + un bouton « + » (barre flottante, inspirée des apps iOS récentes).
 const TABS = [
-  { id: 'missions', label: 'Missions', href: '#/missions', icon: 'missions' },
-  { id: 'calendar', label: 'Calendrier', href: '#/calendar', icon: 'calendar' },
+  { id: 'home', label: 'Accueil', href: '#/accueil', icon: 'home' },
+  { id: 'planning', label: 'Planning', href: '#/calendar', icon: 'calendar' },
   { id: 'stats', label: 'Stats', href: '#/stats', icon: 'stats' },
-  { id: 'export', label: 'Exporter', href: '#/export', icon: 'export' },
-  { id: 'more', label: 'Plus', href: '#/more', icon: 'more' },
+  { id: 'profile', label: 'Profil', href: '#/profil', icon: 'user' },
 ];
 
+const DEFAULT_ROUTE = '/accueil';
+
 const ROUTES = [
-  ['/missions', listView, 'missions'],
-  ['/missions/new', formView, 'missions'],
-  ['/missions/:id/edit', formView, 'missions'],
-  ['/missions/:id', detailView, 'missions'],
-  ['/entries/new', entryFormView, 'missions'],
-  ['/entries/:id', entryFormView, 'missions'],
-  ['/calendar', calendarView, 'calendar'],
+  ['/accueil', dashboardView, 'home'],
+  ['/missions', listView, 'planning'],
+  ['/missions/new', formView, 'planning'],
+  ['/missions/:id/edit', formView, 'planning'],
+  ['/missions/:id', detailView, 'planning'],
+  ['/entries/new', entryFormView, 'planning'],
+  ['/entries/:id', entryFormView, 'planning'],
+  ['/calendar', calendarView, 'planning'],
   ['/stats', statsView, 'stats'],
-  ['/export', exportView, 'export'],
-  ['/more', moreView, 'more'],
-  ['/about', aboutView, 'more'],
-  ['/agencies', agenciesView, 'more'],
-  ['/agencies/new', agencyFormView, 'more'],
-  ['/agencies/:id', agencyFormView, 'more'],
-  ['/sites', sitesView, 'more'],
-  ['/sites/new', siteFormView, 'more'],
-  ['/sites/:id', siteFormView, 'more'],
-  ['/backup', backupView, 'more'],
-  ['/settings', settingsView, 'more'],
+  ['/profil', profileView, 'profile'],
+  ['/profil/modifier', profileEditView, 'profile'],
+  ['/more', profileView, 'profile'], // ancienne adresse « Plus »
+  ['/import', importView, 'home'],
+  ['/export', exportView, 'profile'],
+  ['/about', aboutView, 'profile'],
+  ['/agencies', agenciesView, 'profile'],
+  ['/agencies/new', agencyFormView, 'profile'],
+  ['/agencies/:id', agencyFormView, 'profile'],
+  ['/sites', sitesView, 'profile'],
+  ['/sites/new', siteFormView, 'profile'],
+  ['/sites/:id', siteFormView, 'profile'],
+  ['/backup', backupView, 'profile'],
+  ['/settings', settingsView, 'profile'],
 ].map(([pattern, view, tab]) => ({
   re: new RegExp(`^${pattern.replace(/:id/g, '([A-Za-z0-9-]{1,64})')}$`),
   view,
@@ -63,7 +73,7 @@ let lastActivity = Date.now();
 let reminderTimer = null;
 
 function parseHash() {
-  const raw = location.hash.replace(/^#/, '') || '/missions';
+  const raw = location.hash.replace(/^#/, '') || DEFAULT_ROUTE;
   const [path, query = ''] = raw.split('?');
   return { path, params: new URLSearchParams(query) };
 }
@@ -79,15 +89,48 @@ export function navigate(hash, { replace = false } = {}) {
   }
 }
 
+/** Bouton « + » : les trois actions les plus fréquentes. */
+function openQuickActions() {
+  actionSheet('Ajouter', [
+    { href: `#/entries/new?date=${todayLocal()}`, icon: 'clock', tint: 'green', title: 'Pointer une journée', subtitle: 'Heures réelles d\u2019un jour travaillé' },
+    { href: '#/missions/new', icon: 'briefcase', tint: 'accent', title: 'Nouvelle mission', subtitle: 'Agence, lieu, dates et horaires' },
+    { href: '#/import', icon: 'import', tint: 'purple', title: 'Importer depuis Calendrier', subtitle: 'Missions de votre calendrier iOS' },
+  ]);
+}
+
 function buildShell() {
+  // Barre flottante : icônes seules, le libellé n'apparaît que sur l'onglet actif.
   tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Navigation principale' },
-    TABS.map((t) => h('a', { href: t.href, class: 'tab', dataset: { tab: t.id } }, icon(t.icon), h('span', {}, t.label))));
+    h('div', { class: 'tab-pill' },
+      TABS.map((t) => h('a', { href: t.href, class: 'tab', dataset: { tab: t.id }, 'aria-label': t.label }, icon(t.icon), h('span', { class: 'tab-label' }, t.label)))),
+    h('button', { type: 'button', class: 'tab-fab', 'aria-label': 'Ajouter', onClick: openQuickActions }, icon('plus')));
   viewEl = h('main', { id: 'view', class: 'view' });
   root.replaceChildren(
     h('div', { id: 'update', class: 'update-bar', hidden: true, role: 'status' }),
     h('div', { id: 'saving', class: 'saving', hidden: true, role: 'status' }, 'Enregistrement…'),
     viewEl,
     tabbar);
+}
+
+// ---------------------------------------------------------------------------
+// Pointage automatique des journées prévues terminées (voir lib/autofill.js)
+// ---------------------------------------------------------------------------
+
+let autoFilling = false;
+function runAutoFill() {
+  if (autoFilling || session.isLocked()) return;
+  autoFilling = true;
+  try {
+    const { entries, marks } = autoFillPlan(session.getState());
+    if (!entries.length && !marks.size) return;
+    session.mutate((s) => {
+      for (const e of entries) s.entries.push({ id: newId(), ...e });
+      s.missions = s.missions.map((m) => (marks.has(m.id) ? { ...m, autoUntil: marks.get(m.id) } : m));
+    });
+    if (entries.length) toast(`${entries.length} journée(s) pointée(s) automatiquement.`);
+  } finally {
+    autoFilling = false;
+  }
 }
 
 /** Affiche la page courante. `keepScroll` : après une modification, on reste à la même position. */
@@ -102,7 +145,7 @@ export function render({ keepScroll = false } = {}) {
     if (match) { route = r; break; }
   }
   if (!route) {
-    navigate('#/missions', { replace: true });
+    navigate(`#${DEFAULT_ROUTE}`, { replace: true });
     return;
   }
   let ot = null;
@@ -190,21 +233,31 @@ export async function start(container) {
     armLockTimer();
     buildShell();
     render();
-    const check = () => checkReminders(session.getState, session.mutate);
-    check();
+    runAutoFill();
+    const tick = () => {
+      runAutoFill();
+      checkReminders(session.getState, session.mutate);
+      // L'accueil affiche l'état des postes du jour (à venir, en cours…) : on le rafraîchit.
+      if (parseHash().path === DEFAULT_ROUTE && !document.querySelector('dialog')) render({ keepScroll: true });
+    };
+    checkReminders(session.getState, session.mutate);
     clearInterval(reminderTimer);
-    reminderTimer = setInterval(check, 60_000);
+    reminderTimer = setInterval(tick, 60_000);
   });
   session.on('lock', () => {
     clearTimeout(lockTimer);
     clearInterval(reminderTimer);
     resetFilters();
     resetCalendar();
+    resetImport();
     // Remplacement immédiat de l'interface : plus aucune donnée affichée.
     root.replaceChildren(h('main', { class: 'lock' }));
     showLockScreen();
   });
-  session.on('change', () => render({ keepScroll: true }));
+  session.on('change', (p) => {
+    if (p?.render !== false) render({ keepScroll: true });
+    runAutoFill(); // une mission ajoutée ou modifiée peut avoir des journées déjà passées
+  });
   session.on('saving', (on) => {
     const el = document.getElementById('saving');
     if (el) el.hidden = !on;

@@ -56,6 +56,11 @@ fiables, utilisez **Exporter → Rappels dans Calendrier (.ics)** (étape 5).
       Corrigez le modèle si besoin.
    3. Cochez **Utiliser le plugin Advanced URI**, puis Enregistrer.
 
+## 4 bis. Importer vos missions depuis le Calendrier iOS (facultatif)
+
+Suivez [RACCOURCI-CALENDRIER.md](RACCOURCI-CALENDRIER.md) : un raccourci iOS copie vos
+événements « Intérim », puis dans l'app **+ → Importer depuis Calendrier → Coller**.
+
 ## 5. Importer les rappels dans Calendrier (recommandé)
 
 1. Dans l'app Calendrier d'iOS, créez un calendrier « Intérim » (Calendriers → Ajouter un calendrier).

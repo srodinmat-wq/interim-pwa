@@ -110,6 +110,26 @@ eux aussi modifiables. Points à confirmer dans la documentation :
 - **Courbe** : heures effectuées des 12 mois se terminant au mois affiché ; le mois en cours est
   incomplet (point creux, segment en pointillé). Totaux et moyennes arrondis à l'heure.
 
+## 6 bis. Pointage automatique et import depuis le Calendrier iOS
+
+- **Pointage automatique** (activé par défaut, Réglages → Pointage) : chaque journée prévue au
+  planning d'une mission est pointée aux horaires prévus dès que son heure de fin est passée
+  (un poste 22:00 → 06:00 est compté le lendemain à 6 h). Le dernier jour traité est mémorisé
+  par mission : **un pointage automatique supprimé ne revient pas** (absence). Non concernées :
+  les missions sans horaires et celles forcées « Terminée ». Les pointages auto portent la
+  mention « auto » ; une fois modifiés, ils deviennent manuels.
+- À la première ouverture après cette mise à jour, les journées passées non pointées de vos
+  missions existantes sont comptées d'un coup : supprimez celles qui correspondent à des absences.
+- **Import Calendrier** : une PWA ne peut pas lire le Calendrier d'iOS. L'import passe par un
+  raccourci iOS + presse-papiers (ou un fichier .ics), puis un toucher sur « Coller ». Ce n'est
+  donc pas instantané : voir docs/RACCOURCI-CALENDRIER.md. Les libellés exacts des actions
+  Raccourcis n'ont pas pu être vérifiés sur un appareil : à confirmer.
+- Interprétation des titres : `Poste @ Lieu (Agence)`, `Poste - Lieu - Agence`, ou noms connus.
+  Les dates avec fuseau sont converties à l'heure de l'iPhone. Un événement unique couvrant
+  plusieurs jours devient une journée par jour (week-end exclu s'il commence et finit en
+  semaine). Les règles de répétition d'un .ics ne sont pas développées (le raccourci, lui,
+  renvoie chaque occurrence). Pause par défaut appliquée si l'événement dure 6 h ou plus.
+
 ## 7. Statut des missions
 
 Par défaut **« Automatique »** : à venir avant le début, en cours entre les dates, terminée

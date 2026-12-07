@@ -10,13 +10,14 @@ import { STATUS_LABELS, newId } from '../../lib/model.js';
 import { filterMissions } from '../../lib/filters.js';
 import { findMissionOverlaps, overlapsFor } from '../../lib/overlap.js';
 import {
-  isPlannedDay, plannedMinutesOn, entryMinutes, effectiveStatus, sumEntries, plannedDays, compareEntries,
+  isPlannedDay, plannedMinutesOn, entryMinutes, sumEntries, plannedDays, compareEntries,
 } from '../../lib/hours.js';
 import { eachDay, formatDateFr, isoWeekKey, weekStart, WEEKDAYS_LETTER, minDate } from '../../lib/dates.js';
 import { formatDuration, formatHours } from '../../lib/time.js';
 import { scheduleLabel } from '../../lib/markdown.js';
+import { shiftEnd } from '../../lib/autofill.js';
 import {
-  agencyName, siteName, statusBadge, plannedText, workDaysText, periodText, missionLabel,
+  agencyName, siteName, statusBadge, plannedText, workDaysText, periodText, missionLabel, planningTabs,
 } from '../format.js';
 
 // Filtres conservés en mémoire uniquement (jamais dans l'URL ni le stockage),
@@ -28,24 +29,6 @@ export function resetFilters() { filters = { ...EMPTY_FILTERS }; }
 // ---------------------------------------------------------------------------
 // Liste
 // ---------------------------------------------------------------------------
-
-function todayCard(ctx) {
-  const { state, today } = ctx;
-  const planned = state.missions.filter((m) => isPlannedDay(m, today) && effectiveStatus(m, today) !== 'terminee');
-  if (!planned.length) return null;
-  return section(`Aujourd'hui — ${formatDateFr(today, { year: false, long: true })}`,
-    h('ul', { class: 'list' }, planned.map((m) => {
-      const entries = state.entries.filter((e) => e.missionId === m.id && e.date === today);
-      const done = entries.reduce((s, e) => s + entryMinutes(e), 0);
-      return h('li', {}, h('div', { class: 'row' },
-        h('span', { class: 'row-main' },
-          h('a', { class: 'row-title', href: `#/missions/${m.id}` }, siteName(state, m.siteId)),
-          h('span', { class: 'row-sub' }, `${agencyName(state, m.agencyId)} · ${m.plannedStart ? `${m.plannedStart}–${m.plannedEnd}` : 'horaires libres'}`)),
-        entries.length
-          ? h('a', { class: 'badge badge-ok', href: `#/entries/${entries[0].id}` }, icon('check'), ` ${formatDuration(done)}`)
-          : linkButton('Pointer', `#/entries/new?mission=${m.id}&date=${today}`, { kind: 'primary', className: 'btn-small' })));
-    })));
-}
 
 function overlapBanner(state) {
   const pairs = findMissionOverlaps(state.missions);
@@ -104,15 +87,12 @@ export function listView(ctx) {
   const search = input('q', filters.q, { type: 'search', placeholder: 'Rechercher (poste, lieu, agence, contrat…)', 'aria-label': 'Rechercher une mission', enterkeyhint: 'search' });
   search.addEventListener('input', () => { filters.q = search.value; refresh(); });
   refresh();
-  return [
-    ...page({ title: 'Missions' },
-      todayCard(ctx),
-      overlapBanner(ctx.state),
-      h('div', { class: 'search' }, search),
-      filterPanel(ctx, refresh),
-      results),
-    h('a', { class: 'fab', href: '#/missions/new', 'aria-label': 'Nouvelle mission' }, icon('plus')),
-  ];
+  return page({ title: 'Planning', large: true, action: h('a', { class: 'icon-btn icon-btn-lg', href: '#/missions/new', 'aria-label': 'Nouvelle mission' }, icon('plus')) },
+    planningTabs('missions'),
+    overlapBanner(ctx.state),
+    h('div', { class: 'search' }, search),
+    filterPanel(ctx, refresh),
+    results);
 }
 
 // ---------------------------------------------------------------------------
@@ -137,7 +117,7 @@ function dayRow(ctx, m, date, entries) {
     h('span', { class: 'day-date' }, formatDateFr(date, { year: false })),
     h('span', { class: 'day-info' },
       entries.length
-        ? entries.map((e) => h('a', { href: `#/entries/${e.id}`, class: 'day-entry' }, `${scheduleLabel(e)} · ${formatDuration(entryMinutes(e))}`))
+        ? entries.map((e) => h('a', { href: `#/entries/${e.id}`, class: 'day-entry' }, `${scheduleLabel(e)} · ${formatDuration(entryMinutes(e))}`, e.auto ? h('span', { class: 'chip chip-done chip-xs' }, 'auto') : null))
         : h('span', { class: 'muted' }, isPlanned ? (m.plannedStart ? `prévu ${m.plannedStart}–${m.plannedEnd}` : 'prévu') : 'repos'),
       gap ? badge(`${gap > 0 ? '+' : ''}${formatDuration(gap)}`, gap > 0 ? 'info' : 'warn') : null),
     action);
@@ -165,8 +145,10 @@ export function detailView(ctx) {
   }
   const currentWeek = isoWeekKey(today);
 
+  // Journées prévues TERMINÉES et non pointées (ex. pointage auto supprimé, ou option désactivée).
+  const now = new Date();
   const missing = m.plannedStart
-    ? plannedDays(m).filter((d) => d <= minDate(today, m.endDate) && !byDate.has(d))
+    ? plannedDays(m).filter((d) => d <= minDate(today, m.endDate) && !byDate.has(d) && shiftEnd(d, m.plannedStart, m.plannedEnd) <= now)
     : [];
 
   const fillPast = async () => {
@@ -278,7 +260,8 @@ export function formView(ctx) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const raw = readForm(form);
-    const r = validateMission({ ...raw, id: existing?.id }, state);
+    // autoUntil est conservé : un pointage automatique supprimé ne doit pas revenir.
+    const r = validateMission({ ...raw, id: existing?.id, autoUntil: existing?.autoUntil }, state);
     if (showErrors(form, r.errors)) return;
     const overlaps = overlapsFor(r.value, state.missions);
     if (overlaps.length) {

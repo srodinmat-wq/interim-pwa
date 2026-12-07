@@ -5,7 +5,7 @@ import {
 } from '../components.js';
 import { validateEntry } from '../../lib/validate.js';
 import { findEntryOverlaps } from '../../lib/overlap.js';
-import { entryMinutes, plannedMinutesOn, effectiveStatus } from '../../lib/hours.js';
+import { entryMinutes, plannedMinutesOn, effectiveStatus, isPlannedDay } from '../../lib/hours.js';
 import { workedMinutes, crossesMidnight, parseDurationInput, formatDuration } from '../../lib/time.js';
 import { isValidDate, formatDateFr } from '../../lib/dates.js';
 import { missionLabel } from '../format.js';
@@ -18,9 +18,11 @@ export function entryFormView(ctx) {
     return page({ title: 'Pointage', back: '#/missions' }, empty('Créez d’abord une mission.', h('a', { class: 'btn btn-primary', href: '#/missions/new' }, 'Nouvelle mission')));
   }
 
-  const missionId = existing?.missionId ?? params.get('mission') ?? '';
-  const mission0 = state.missions.find((m) => m.id === missionId);
   const date0 = existing?.date ?? (isValidDate(params.get('date') ?? '') ? params.get('date') : today);
+  // Sans mission indiquée (bouton +), on propose celle prévue ce jour-là.
+  const missionId = existing?.missionId ?? params.get('mission')
+    ?? state.missions.find((m) => isPlannedDay(m, date0))?.id ?? '';
+  const mission0 = state.missions.find((m) => m.id === missionId);
   const e = existing ?? {
     missionId,
     date: date0,

@@ -5,7 +5,7 @@
 // Une seule série par graphique → une seule teinte, pas de légende ; valeurs
 // écrites en clair, point touché = valeur affichée, tableau en repli.
 import { h, svg } from '../dom.js';
-import { page, section, empty, linkButton } from '../components.js';
+import { page, section, empty, linkButton, ring } from '../components.js';
 import {
   monthPlan, monthlySeries, entriesInMonth, groupEntries, sumEntries,
 } from '../../lib/hours.js';
@@ -23,33 +23,33 @@ const roundHours = (min) => `${Math.round(min / 60).toLocaleString('fr-FR')} h`;
 // 1. Récapitulatif du mois
 // ---------------------------------------------------------------------------
 
-function tile(value, label, kind = '') {
-  return h('div', { class: ['recap-tile', kind && `recap-${kind}`] }, h('strong', {}, value), h('span', {}, label));
+function legendRow(cls, label, value) {
+  return h('li', {}, h('span', { class: ['legend-dot', cls], 'aria-hidden': 'true' }), h('span', { class: 'legend-label' }, label), h('strong', {}, value));
 }
 
+/** Donut « effectué / prévu » du mois, légende chiffrée (image d'inspiration n° 3). */
 function recapCard(state, plan, overtime, when) {
   const pct = plan.planned ? Math.round((plan.done / plan.planned) * 100) : null;
-  const fill = h('span', { class: 'progress-fill' });
-  fill.style.width = `${Math.min(100, pct ?? 0)}%`; // CSSOM : autorisé par la CSP
-
-  // Mois passé : on montre l'écart effectué − prévu ; sinon ce qu'il reste à faire.
   const gap = plan.done - plan.planned;
-  const third = when === 'past'
-    ? tile(`${gap > 0 ? '+' : gap < 0 ? '−' : ''}${formatHours(Math.abs(gap))} h`, 'écart avec le prévu', gap < 0 ? 'warn' : 'ok')
-    : tile(hoursText(plan.remaining), 'reste prévu');
-
-  return h('section', { class: 'recap', 'aria-label': `Récapitulatif de ${monthLabel(plan.month)}` },
-    h('div', { class: 'recap-tiles' },
-      tile(hoursText(plan.planned), 'prévues', 'muted'),
-      tile(hoursText(plan.done), when === 'current' ? 'effectuées à ce jour' : 'effectuées', 'main'),
-      third),
-    h('div', {
-      class: 'progress', role: 'progressbar', 'aria-label': 'Heures effectuées par rapport au prévu',
-      'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.min(100, pct ?? 0)),
-    }, fill),
-    h('p', { class: 'recap-line' },
-      pct === null ? 'Aucune heure prévue ce mois-ci.' : `${pct} % du prévu effectué`,
-      ` · ${plan.workedDays} jour(s) travaillé(s) · ${hoursText(overtime)} sup`),
+  const sign = gap > 0 ? '+' : gap < 0 ? '\u2212' : '';
+  return h('section', { class: 'card stats-card', 'aria-label': `Récapitulatif de ${monthLabel(plan.month)}` },
+    h('div', { class: 'stats-top' },
+      h('p', { class: 'eyebrow' }, when === 'current' ? 'Mois en cours' : when === 'past' ? 'Bilan du mois' : 'Mois à venir'),
+      when === 'current' ? h('span', { class: 'chip chip-ongoing' }, 'En cours') : when === 'past' ? h('span', { class: 'chip chip-done' }, 'Terminé') : h('span', { class: 'chip chip-upcoming' }, 'À venir')),
+    h('div', { class: 'donut-row' },
+      ring([{ value: plan.done, className: 'part-done' }], Math.max(plan.planned, plan.done), {
+        size: 140, stroke: 16,
+        label: pct === null ? 'Aucune heure prévue' : `${pct} % des heures prévues effectuées`,
+        center: [h('strong', {}, pct === null ? '—' : `${pct} %`), h('span', {}, 'du prévu')],
+      }),
+      h('ul', { class: 'legend-list' },
+        legendRow('dot-done', 'Effectuées', hoursText(plan.done)),
+        when === 'past'
+          ? legendRow('dot-track', 'Écart', `${sign}${formatHours(Math.abs(gap))} h`)
+          : legendRow('dot-track', 'Reste prévu', hoursText(plan.remaining)),
+        legendRow('dot-outline', 'Prévues', hoursText(plan.planned)),
+        legendRow('dot-extra', 'Heures sup', hoursText(overtime)))),
+    h('p', { class: 'stats-foot muted' }, `${plan.workedDays} jour(s) travaillé(s) sur ${plan.plannedDays} prévu(s)`),
     plan.withoutSchedule.length
       ? h('p', { class: 'hint' }, `${plan.withoutSchedule.length} mission(s) sans horaires ne sont pas comptées dans le prévu : `,
         plan.withoutSchedule.map((m, i) => [i ? ', ' : '', h('a', { href: `#/missions/${m.id}` }, `${m.position} — ${siteName(state, m.siteId)}`)]))
@@ -171,7 +171,7 @@ function rankedBars(groups, labelOf) {
 export function statsView(ctx) {
   const { state, today, params } = ctx;
   if (!state.missions.length && !state.entries.length) {
-    return page({ title: 'Statistiques' }, empty('Aucune mission ni heure pour le moment.', linkButton('Créer une mission', '#/missions/new', { kind: 'primary' })));
+    return page({ title: 'Statistiques', large: true }, empty('Aucune mission ni heure pour le moment.', linkButton('Créer une mission', '#/missions/new', { kind: 'primary' })));
   }
   const current = monthKey(today);
   const month = isValidMonthKey(params.get('mois') ?? '') ? params.get('mois') : current;
@@ -182,14 +182,14 @@ export function statsView(ctx) {
   const missions = new Map(state.missions.map((m) => [m.id, m]));
   const nav = (m) => `#/stats?mois=${m}`;
 
-  return page({ title: 'Statistiques' },
+  return page({ title: 'Statistiques', large: true },
     h('div', { class: 'cal-nav' },
       h('a', { class: 'btn btn-secondary btn-small', href: nav(addMonths(month, -1)), 'aria-label': 'Mois précédent' }, '‹'),
-      h('h2', { class: 'cal-title' }, monthLabel(month), when === 'current' ? h('span', { class: 'badge badge-ok recap-badge' }, 'en cours') : null),
+      h('h2', { class: 'cal-title' }, monthLabel(month)),
       h('a', { class: 'btn btn-secondary btn-small', href: nav(addMonths(month, 1)), 'aria-label': 'Mois suivant' }, '›')),
     when !== 'current' ? h('p', { class: 'center' }, h('a', { href: nav(current) }, 'Revenir au mois en cours')) : null,
     recapCard(state, plan, overtime, when),
-    section('Heures effectuées — 12 derniers mois', lineChart(monthlySeries(state.entries, month, 12), current)),
+    section('Évolution sur 12 mois', lineChart(monthlySeries(state.entries, month, 12), current)),
     section(`Par agence — ${monthLabel(month)}`, rankedBars(groupEntries(monthEntries, (e) => missions.get(e.missionId)?.agencyId), (k) => agencyName(state, k))),
     section(`Par lieu — ${monthLabel(month)}`, rankedBars(groupEntries(monthEntries, (e) => missions.get(e.missionId)?.siteId), (k) => siteName(state, k))));
 }

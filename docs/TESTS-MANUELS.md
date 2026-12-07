@@ -24,6 +24,29 @@ Mot de passe de test conseillé : `ma phrase de test 2026` (à effacer ensuite v
 | A12 | Déverrouiller, verrouiller l'iPhone (bouton latéral), le rallumer | App verrouillée |
 | A13 | Fermer l'app de force (sélecteur d'apps), la relancer | Écran « Application verrouillée » |
 
+## A bis. Accueil, navigation, profil
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| AB1 | Déverrouiller | L'app s'ouvre sur l'Accueil : salutation, date, carte « Ce mois-ci » (heures effectuées / prévues, anneau %), « Ma semaine », la journée |
+| AB2 | Toucher un jour de la frise | La chronologie affiche les postes de ce jour (à venir, en cours avec %, pointé) |
+| AB3 | Barre du bas : Accueil, Planning, Stats, Profil | Chaque icône ouvre son onglet ; le libellé apparaît sur l'onglet actif |
+| AB4 | Bouton **+** | Feuille « Pointer une journée / Nouvelle mission / Importer depuis Calendrier » |
+| AB5 | Profil → Modifier le profil : prénom, nom, métier | « Bonjour Prénom » sur l'Accueil ; initiales dans l'avatar |
+| AB6 | Réglages : basculer un interrupteur | « Enregistré » s'affiche en haut, sans bouton à toucher |
+
+## A ter. Pointage automatique et import Calendrier
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| AT1 | Créer une mission commencée il y a 5 jours (horaires 08:00–16:00) | Message « N journée(s) pointée(s) automatiquement » ; les jours passés portent « auto » ; aujourd'hui n'est pointé qu'après 16:00 |
+| AT2 | Supprimer un pointage « auto » (absence), rouvrir l'app | Il ne revient pas |
+| AT3 | Réglages → Pointage automatique désactivé | Plus aucun pointage créé seul |
+| AT4 | Créer le raccourci (docs/RACCOURCI-CALENDRIER.md), l'exécuter | Texte copié |
+| AT5 | Intérim → + → Importer → Coller depuis le presse-papiers | Missions proposées, agence/lieu reconnus ou « Créer … » ; jours déjà au planning signalés |
+| AT6 | Ajouter au planning | Missions créées (Planning → Missions) ; les journées passées sont pointées automatiquement |
+| AT7 | Importer un fichier .ics (invitation) | Même résultat |
+
 ## B. Saisie des données
 
 | # | Action | Résultat attendu |

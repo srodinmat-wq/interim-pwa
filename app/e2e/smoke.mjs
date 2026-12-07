@@ -63,9 +63,10 @@ await page.getByLabel('Fin').fill(plus(14));
 await shot('02-formulaire-mission');
 await submit();
 await page.getByRole('heading', { name: 'Cariste' }).waitFor();
-await page.getByRole('button', { name: /jour\(s\) passé\(s\) selon le planning/ }).click();
-await confirm();
-await page.waitForTimeout(400);
+// Pointage automatique : les journées passées sont comptées dès l'enregistrement de la mission.
+await page.getByText(/journée\(s\) pointée\(s\) automatiquement/).waitFor();
+assert.equal(await page.getByRole('button', { name: /selon le planning/ }).count(), 0, 'plus rien à pointer à la main');
+assert.ok(await page.locator('.chip-xs', { hasText: 'auto' }).count() > 0, 'badge « auto » sur les pointages automatiques');
 await shot('03-fiche-mission');
 
 step('mission qui chevauche → alerte');
@@ -92,10 +93,38 @@ await page.waitForTimeout(300);
 const dlg = page.locator('dialog');
 if (await dlg.count()) await confirm(); // chevauchement avec le pointage de jour (attendu si même date)
 
+step('accueil (tableau de bord) et bouton +');
+await go('#/accueil');
+await page.getByText('Ce mois-ci').waitFor();
+await page.getByText('Ma semaine').waitFor();
+await shot('05a-accueil');
+await page.getByRole('button', { name: 'Ajouter' }).click();
+await page.locator('dialog.sheet').getByText('Nouvelle mission').waitFor();
+await page.locator('dialog.sheet').getByRole('button', { name: 'Annuler' }).click();
+
+step('import depuis le Calendrier iOS (texte du raccourci)');
+await go('#/import');
+await page.getByText('Coller ou saisir manuellement').click();
+const lines = [8, 9, 10].map((n) => `Magasinier @ Dépôt Ouest (Synergie) | ${plus(n)}T07:00 | ${plus(n)}T15:00 | 5 av. Ouest, Lyon`);
+await page.getByLabel('Texte à importer').fill(lines.join('\n'));
+await page.getByRole('button', { name: 'Analyser' }).click();
+await page.locator('.draft').first().waitFor();
+await shot('05b-import');
+await page.getByRole('button', { name: 'Ajouter au planning' }).click();
+await page.getByText(/mission\(s\) ajoutée\(s\) au planning/).waitFor();
+assert.ok((await bodyText()).includes('Magasinier'));
+
+step('profil');
+await go('#/profil/modifier');
+await page.getByLabel('Prénom').fill('Alex');
+await page.getByRole('button', { name: 'Enregistrer' }).click();
+await page.getByText('Bonjour Alex').or(page.getByText('Bonsoir Alex')).or(page.getByText('Profil enregistré.')).first().waitFor();
+
 step('liste, recherche, filtres');
 await go('#/missions');
 await page.getByText(/chevauchement\(s\) de missions/).waitFor();
 await page.getByRole('searchbox').fill('cariste');
+await page.waitForTimeout(100);
 assert.equal(await page.locator('.list a.row').count(), 1);
 await shot('05-liste');
 await page.getByRole('searchbox').fill('');
@@ -107,11 +136,11 @@ for (const [hash, name] of [['#/calendar', '06-calendrier-mois'], ['#/calendar?v
   await shot(name);
 }
 
-step('réglages : nom du coffre');
+step('réglages : nom du coffre (enregistrement automatique)');
 await go('#/settings');
-await page.getByLabel('Nom du coffre (vault)').fill('Mon Coffre');
-await page.getByRole('button', { name: 'Enregistrer les réglages' }).click();
-await page.waitForTimeout(300);
+await page.getByLabel('Nom du coffre').fill('Mon Coffre');
+await page.getByLabel('Nom du coffre').evaluate((el) => el.blur());
+await page.getByText('Enregistré').waitFor();
 
 step('export Obsidian');
 await go('#/export');
@@ -135,9 +164,9 @@ step('export CSV et calendrier .ics');
 
 step('Advanced URI et fiches mission');
 await go('#/settings');
-await page.getByLabel('Proposer aussi une fiche par mission').check();
-await page.getByLabel(/Utiliser le plugin Advanced URI/).check();
-await page.getByRole('button', { name: 'Enregistrer les réglages' }).click();
+await page.getByLabel('Une fiche par mission').check();
+await page.getByText('Avancé', { exact: true }).click();
+await page.getByLabel(/Plugin Advanced URI/).check();
 await page.waitForTimeout(300);
 await go('#/export');
 {
@@ -157,7 +186,7 @@ step('visite de toutes les pages');
     location.hash = '#/missions';
     setTimeout(() => resolve([...document.querySelectorAll('a[href^="#/missions/"]')].map((a) => a.getAttribute('href'))), 200);
   }));
-  const pages = ['#/agencies', '#/sites', '#/about', '#/backup', '#/settings', '#/more', '#/stats?mois=2026-11', '#/calendar?vue=mois', ...ids.slice(0, 2)];
+  const pages = ['#/accueil', '#/profil', '#/import', '#/agencies', '#/sites', '#/about', '#/backup', '#/settings', '#/more', '#/stats?mois=2026-11', '#/calendar?vue=mois', '#/calendar?vue=semaine', ...ids.slice(0, 2)];
   for (const p of pages) {
     await go(p);
     assert.ok(!(await bodyText()).includes('Erreur d’affichage'), `erreur d'affichage sur ${p}`);
@@ -176,10 +205,10 @@ step('visite de toutes les pages');
   await page.getByText('Filtres', { exact: true }).click();
   await page.getByLabel('Statut').selectOption('a_venir');
   await page.waitForTimeout(100);
-  assert.match(await page.locator('.count').innerText(), /^1 mission/);
+  assert.match(await page.locator('.count').innerText(), /^2 mission/);
   await page.getByRole('button', { name: 'Réinitialiser les filtres' }).click();
   await page.waitForTimeout(100);
-  assert.match(await page.locator('.count').innerText(), /^2 mission/);
+  assert.match(await page.locator('.count').innerText(), /^3 mission/);
   await page.locator('.list a.row').first().click();
   await page.locator('details[open] a.day-entry').first().click();
   await page.getByRole('heading', { name: 'Modifier le pointage' }).waitFor();
@@ -226,7 +255,7 @@ assert.equal(await page.getByLabel('Mot de passe').inputValue(), '', 'le champ d
 await page.getByLabel('Mot de passe').fill(PASSWORD);
 await page.getByRole('button', { name: 'Déverrouiller' }).click();
 await page.locator('.tabbar').waitFor();
-assert.ok((await bodyText()).includes('Plus'), 'la page affichée avant le verrouillage est restaurée');
+assert.ok((await bodyText()).includes('Verrouiller maintenant'), 'la page affichée avant le verrouillage est restaurée');
 await go('#/missions');
 assert.ok((await bodyText()).includes('Cariste'));
 
@@ -253,6 +282,7 @@ await page.waitForTimeout(500);
 
 step('changement de mot de passe');
 await go('#/settings');
+await page.locator('summary', { hasText: 'Changer le mot de passe' }).click();
 await page.getByLabel('Mot de passe actuel').fill(PASSWORD);
 await page.getByLabel('Nouveau mot de passe').fill(`${PASSWORD} 2`);
 await page.locator('form').last().getByLabel('Confirmer').fill(`${PASSWORD} 2`);
@@ -285,8 +315,8 @@ if (shots) {
   await go('#/calendar');
   await page.waitForTimeout(200);
   await shot('11-calendrier-sombre');
-  await go('#/missions');
-  await shot('12-liste-sombre');
+  await go('#/accueil');
+  await shot('12-accueil-sombre');
 }
 
 await browser.close();

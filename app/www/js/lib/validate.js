@@ -7,6 +7,7 @@ import { parseTime, spanMinutes, TIME_RE, parseDurationInput } from './time.js';
 import {
   ID_RE, STATUSES, OVERTIME_SCOPES, SCHEMA_VERSION, newId, defaultSettings, emptyState,
 } from './model.js';
+import { todayLocal } from './dates.js';
 
 export const LIMITS = {
   name: 100, person: 100, phone: 30, email: 254, address: 300, notes: 2000,
@@ -150,6 +151,7 @@ export function validateMission(input, { agencies = [], sites = [] } = {}) {
     status: STATUSES.includes(input.status) ? input.status : 'auto',
     contractNumber: text(errors, 'contractNumber', input.contractNumber, { max: LIMITS.contract, pattern: CONTRACT_RE, patternMsg: 'Lettres, chiffres, espaces et . _ / - uniquement' }),
     notes: text(errors, 'notes', input.notes, { max: LIMITS.notes, multiline: true }),
+    autoUntil: isValidDate(input.autoUntil) ? input.autoUntil : null,
   };
   if (!agencies.some((a) => a.id === value.agencyId)) errors.agencyId = 'Choisissez une agence';
   if (!sites.some((s) => s.id === value.siteId)) errors.siteId = 'Choisissez un lieu';
@@ -197,6 +199,7 @@ export function validateEntry(input, { missions = [] } = {}) {
     breakMinutes: 0,
     durationMinutes: null,
     note: text(errors, 'note', input.note, { max: LIMITS.entryNote }),
+    auto: input.auto === true,
   };
   const mission = missions.find((m) => m.id === value.missionId);
   if (!mission) errors.missionId = 'Choisissez une mission';
@@ -279,6 +282,7 @@ export function validateSettings(input) {
   if (defErrors.workDays) errors.defaultWorkDays = defErrors.workDays;
 
   const value = {
+    autoFill: input.autoFill !== false,
     overtime: {
       threshold1: t1 ?? d.overtime.threshold1,
       threshold2: t2 ?? d.overtime.threshold2,
@@ -308,6 +312,20 @@ export function validateSettings(input) {
       plannedBreak: intIn(errors, 'defaultBreak', def.plannedBreak ?? d.defaults.plannedBreak, 0, 720),
       workDays: defWorkDays.length ? defWorkDays : d.defaults.workDays,
     },
+  };
+  return result(value, errors);
+}
+
+// --------------------------------------------------------------------------
+// Profil (privé, jamais exporté)
+// --------------------------------------------------------------------------
+
+export function validateProfile(input = {}) {
+  const errors = {};
+  const value = {
+    firstName: text(errors, 'firstName', input.firstName, { max: 60 }),
+    lastName: text(errors, 'lastName', input.lastName, { max: 60 }),
+    job: text(errors, 'job', input.job, { max: LIMITS.position }),
   };
   return result(value, errors);
 }
@@ -370,6 +388,10 @@ export function validateState(raw) {
     throw new StateError(`Réglages invalides (${field} : ${msg})`);
   }
   state.settings = settings.value;
+  const profile = validateProfile(raw.profile ?? {});
+  if (!profile.ok) throw new StateError('Profil invalide');
+  state.profile = profile.value;
+  state.createdAt = isValidDate(raw.createdAt) ? raw.createdAt : todayLocal();
   if (raw.notified && typeof raw.notified === 'object') {
     for (const [k, v] of Object.entries(raw.notified)) {
       if (/^[A-Za-z0-9:-]{1,120}$/.test(k) && isValidDate(v)) state.notified[k] = v;

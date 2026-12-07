@@ -35,17 +35,14 @@ async function removeEntity(ctx, { kind, key, id, collection, back }) {
 
 export function agenciesView(ctx) {
   const list = [...ctx.state.agencies].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  return [
-    ...page({ title: 'Agences', back: '#/more' },
+  return page({ title: 'Agences', back: '#/profil', action: h('a', { class: 'bar-action', href: '#/agencies/new', 'aria-label': 'Nouvelle agence' }, icon('plus')) },
       list.length
         ? h('ul', { class: 'list' }, list.map((a) => h('li', {}, row({
           href: `#/agencies/${a.id}`, title: a.name,
           subtitle: [a.contactName, a.phone].filter(Boolean).join(' · ') || null,
           meta: `${ctx.state.missions.filter((m) => m.agencyId === a.id).length} mission(s)`,
         }))))
-        : empty('Aucune agence.')),
-    h('a', { class: 'fab', href: '#/agencies/new', 'aria-label': 'Nouvelle agence' }, icon('plus')),
-  ];
+        : empty('Aucune agence.', h('a', { class: 'btn btn-primary', href: '#/agencies/new' }, 'Ajouter une agence')));
 }
 
 export function agencyFormView(ctx) {
@@ -91,16 +88,13 @@ export function agencyFormView(ctx) {
 
 export function sitesView(ctx) {
   const list = [...ctx.state.sites].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  return [
-    ...page({ title: 'Lieux de travail', back: '#/more' },
+  return page({ title: 'Lieux de travail', back: '#/profil', action: h('a', { class: 'bar-action', href: '#/sites/new', 'aria-label': 'Nouveau lieu' }, icon('plus')) },
       list.length
         ? h('ul', { class: 'list' }, list.map((s) => h('li', {}, row({
           href: `#/sites/${s.id}`, title: s.name, subtitle: s.address ? s.address.split('\n')[0] : null,
           meta: `${ctx.state.missions.filter((m) => m.siteId === s.id).length} mission(s)`,
         }))))
-        : empty('Aucun lieu.')),
-    h('a', { class: 'fab', href: '#/sites/new', 'aria-label': 'Nouveau lieu' }, icon('plus')),
-  ];
+        : empty('Aucun lieu.', h('a', { class: 'btn btn-primary', href: '#/sites/new' }, 'Ajouter un lieu')));
 }
 
 export function siteFormView(ctx) {

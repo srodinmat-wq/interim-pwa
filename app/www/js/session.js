@@ -77,12 +77,16 @@ export async function create(passwordText, initial = emptyState()) {
   emit('unlock');
 }
 
-/** Applique une modification à l'état puis l'enregistre (chiffré). */
-export function mutate(fn) {
+/**
+ * Applique une modification à l'état puis l'enregistre (chiffré).
+ * `render: false` : l'écran courant gère lui-même son affichage (réglages
+ * enregistrés automatiquement, sans redessiner le formulaire en cours de saisie).
+ */
+export function mutate(fn, { render = true } = {}) {
   if (!state) throw new Error('Session verrouillée');
   const out = fn(state);
   scheduleSave();
-  emit('change');
+  emit('change', { render });
   return out;
 }
 

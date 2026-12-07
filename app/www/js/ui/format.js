@@ -4,6 +4,7 @@ import { effectiveStatus, dailyPlannedMinutes } from '../lib/hours.js';
 import { WEEKDAYS_SHORT, formatDateFr } from '../lib/dates.js';
 import { formatDuration } from '../lib/time.js';
 import { badge, STATUS_BADGE } from './components.js';
+import { h } from './dom.js';
 
 export const agencyName = (state, id) => state.agencies.find((a) => a.id === id)?.name ?? 'Agence inconnue';
 export const siteName = (state, id) => state.sites.find((s) => s.id === id)?.name ?? 'Lieu inconnu';
@@ -35,3 +36,10 @@ export function agencyColor(state, agencyId) {
 }
 
 export const missionLabel = (state, m) => `${m.position} — ${siteName(state, m.siteId)} (${agencyName(state, m.agencyId)})`;
+
+/** Bascule de l'onglet Planning : Calendrier | Missions. */
+export function planningTabs(active) {
+  const tab = (id, label, href) => h('a', { href, role: 'tab', class: active === id ? 'on' : '', 'aria-selected': active === id ? 'true' : 'false' }, label);
+  return h('div', { class: 'segmented', role: 'tablist', 'aria-label': 'Planning' },
+    tab('calendar', 'Calendrier', '#/calendar'), tab('missions', 'Missions', '#/missions'));
+}
