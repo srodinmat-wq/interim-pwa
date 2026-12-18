@@ -17,6 +17,7 @@ import { exportView } from './ui/views/export.js';
 import { profileView, profileEditView, aboutView } from './ui/views/profile.js';
 import { dashboardView } from './ui/views/dashboard.js';
 import { importView, resetImport } from './ui/views/import.js';
+import { shareView } from './ui/views/share.js';
 import { agenciesView, agencyFormView, sitesView, siteFormView } from './ui/views/directory.js';
 import { backupView } from './ui/views/backup.js';
 import { settingsView } from './ui/views/settings.js';
@@ -48,6 +49,7 @@ const ROUTES = [
   ['/profil/modifier', profileEditView, 'profile'],
   ['/more', profileView, 'profile'], // ancienne adresse « Plus »
   ['/import', importView, 'home'],
+  ['/partage', shareView, 'profile'],
   ['/export', exportView, 'profile'],
   ['/about', aboutView, 'profile'],
   ['/agencies', agenciesView, 'profile'],
@@ -124,7 +126,7 @@ function runAutoFill() {
     const { entries, marks } = autoFillPlan(session.getState());
     if (!entries.length && !marks.size) return;
     session.mutate((s) => {
-      for (const e of entries) s.entries.push({ id: newId(), ...e });
+      for (const e of entries) s.entries.push({ ...e, id: e.id ?? newId() });
       s.missions = s.missions.map((m) => (marks.has(m.id) ? { ...m, autoUntil: marks.get(m.id) } : m));
     });
     if (entries.length) toast(`${entries.length} journée(s) pointée(s) automatiquement.`);
@@ -155,7 +157,7 @@ export function render({ keepScroll = false } = {}) {
     params,
     id: match[1] ?? null,
     get ot() { return (ot ??= overtimeForState(session.getState())); },
-    mutate: (fn) => session.mutate(fn),
+    mutate: (fn, opts) => session.mutate(fn, opts),
     navigate,
   };
   const scroll = window.scrollY;
@@ -167,6 +169,7 @@ export function render({ keepScroll = false } = {}) {
     content = h('div', { class: 'content' }, h('p', { class: 'notice notice-error' }, `Erreur d’affichage : ${e.message}`));
   }
   viewEl.replaceChildren(...[content].flat(Infinity).filter(Boolean));
+  formBaseline = JSON.stringify(serializeForms());
   for (const a of tabbar.querySelectorAll('.tab')) {
     const on = a.dataset.tab === route.tab;
     a.classList.toggle('on', on);
@@ -185,21 +188,118 @@ export function render({ keepScroll = false } = {}) {
 // Verrouillage automatique
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Saisie en cours : conservée (chiffrée) au verrouillage, restaurée ensuite
+// ---------------------------------------------------------------------------
+
+let formBaseline = null;
+const SKIPPED_TYPES = new Set(['password', 'file', 'submit', 'button', 'reset', 'hidden']);
+
+/** Valeurs des formulaires de la page : [indexFormulaire, indexChamp, nom, valeur]. */
+function serializeForms() {
+  const out = [];
+  viewEl?.querySelectorAll('form').forEach((form, fi) => {
+    [...form.elements].forEach((el, ei) => {
+      if (!el.name || SKIPPED_TYPES.has(el.type) || el.name === 'username') return;
+      out.push([fi, ei, el.name, el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : String(el.value ?? '')]);
+    });
+  });
+  return out;
+}
+
+/** Avant un verrouillage automatique : mémorise ce qui a été saisi et pas encore enregistré. */
+function captureDraft() {
+  if (session.isLocked() || !viewEl) return;
+  const fields = serializeForms();
+  if (!fields.length || JSON.stringify(fields) === formBaseline) return;
+  try {
+    session.mutate((s) => { s.draft = { hash: location.hash || `#${DEFAULT_ROUTE}`, at: Date.now(), fields }; }, { render: false });
+  } catch { /* déjà verrouillé */ }
+}
+
+/**
+ * Après déverrouillage : remet la saisie en place. Si iOS a fermé l'app entre-temps
+ * (on repart alors de l'accueil), on revient d'abord sur la page de la saisie.
+ */
+function restoreDraft() {
+  const d = session.getState().draft;
+  if (!d) return;
+  session.mutate((s) => { s.draft = null; }, { render: false });
+  const age = Date.now() - d.at;
+  if (age > 24 * 3600_000) return;
+  if (d.hash !== (location.hash || `#${DEFAULT_ROUTE}`)) {
+    if (age > 15 * 60_000) return;
+    history.replaceState(null, '', d.hash);
+    render();
+  }
+  const forms = viewEl.querySelectorAll('form');
+  let restored = 0;
+  for (const [fi, ei, name, value] of d.fields) {
+    const el = forms[fi]?.elements[ei];
+    if (!el || el.name !== name) continue;
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = value === '1';
+    else el.value = value;
+    restored++;
+  }
+  forms.forEach((f) => f.dispatchEvent(new Event('input', { bubbles: true })));
+  if (restored) toast('Saisie en cours restaurée.');
+}
+
+// ---------------------------------------------------------------------------
+// Verrouillage automatique
+// ---------------------------------------------------------------------------
+
+function lockNow(reason) {
+  captureDraft();
+  session.lock(reason);
+}
+
 function armLockTimer() {
   clearTimeout(lockTimer);
-  lockTimer = setTimeout(() => session.lock('inactivité'), AUTO_LOCK_MS);
+  lockTimer = setTimeout(() => lockNow('inactivité'), AUTO_LOCK_MS);
 }
 
 function onActivity() {
-  if (session.isLocked()) return;
+  if (session.isLocked() || hiddenAt !== null) return;
   const now = Date.now();
   // Les minuteries peuvent être suspendues (veille) : on vérifie aussi l'horloge.
   if (now - lastActivity > AUTO_LOCK_MS) {
-    session.lock('inactivité');
+    lockNow('inactivité');
     return;
   }
   lastActivity = now;
   armLockTimer();
+}
+
+// Passage en arrière-plan : l'écran est masqué aussitôt (aperçu du sélecteur
+// d'apps) ; si l'on revient avant le délai choisi (Réglages, 30 s par défaut),
+// tout est intact ; au-delà, l'app se verrouille (la saisie est conservée).
+let hiddenAt = null;
+const graceMs = () => {
+  try { return session.getState().settings.lockGrace * 1000; } catch { return 0; }
+};
+
+function onHidden() {
+  if (session.isLocked() || hiddenAt !== null) return;
+  if (graceMs() <= 0) { lockNow('arrière-plan'); return; }
+  hiddenAt = Date.now();
+  document.documentElement.classList.add('privacy');
+  captureDraft(); // au cas où iOS fermerait l'app pendant qu'elle est en arrière-plan
+}
+
+function onVisible() {
+  if (hiddenAt !== null) {
+    const away = Date.now() - hiddenAt;
+    hiddenAt = null;
+    if (!session.isLocked() && away > graceMs()) lockNow('arrière-plan');
+    else if (!session.isLocked()) {
+      lastActivity = Date.now();
+      armLockTimer();
+      // Retour rapide : la page et sa saisie sont intactes, le brouillon est inutile.
+      if (session.getState().draft) session.mutate((s) => { s.draft = null; }, { render: false });
+    }
+  }
+  document.documentElement.classList.remove('privacy');
 }
 
 function installLockTriggers() {
@@ -208,10 +308,10 @@ function installLockTriggers() {
   }
   // Passage en arrière-plan (changement d'app, écran éteint, ouverture d'Obsidian…).
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') session.lock('arrière-plan');
+    if (document.visibilityState === 'hidden') onHidden(); else onVisible();
   });
-  window.addEventListener('pagehide', () => session.lock('arrière-plan'));
-  window.addEventListener('pageshow', onActivity);
+  window.addEventListener('pagehide', onHidden);
+  window.addEventListener('pageshow', () => { onVisible(); onActivity(); });
   window.addEventListener('focus', onActivity);
 }
 
@@ -231,9 +331,12 @@ export async function start(container) {
   session.on('unlock', () => {
     lastActivity = Date.now();
     armLockTimer();
+    hiddenAt = null;
+    document.documentElement.classList.remove('privacy');
     buildShell();
+    runAutoFill(); // avant l'affichage : la saisie restaurée ne doit pas être effacée par un nouveau rendu
     render();
-    runAutoFill();
+    restoreDraft();
     const tick = () => {
       runAutoFill();
       checkReminders(session.getState, session.mutate);

@@ -15,6 +15,7 @@
 
 import { addDays, maxDate, minDate, eachDay, isoWeekday, todayLocal } from './dates.js';
 import { parseTime, spanMinutes } from './time.js';
+import { autoEntryId } from './sync.js';
 
 /** Fin (Date locale) du poste commencé le jour `date`, ou null si horaires invalides. */
 export function shiftEnd(date, start, end) {
@@ -36,7 +37,8 @@ export function shiftStart(date, start) {
 /**
  * Calcule les pointages à créer.
  * @returns {{ entries: object[], marks: Map<string, string> }}
- *   entries : pointages à ajouter (sans id) ; marks : nouveau `autoUntil` par mission.
+ *   entries : pointages à ajouter (id déterministe, ou null s'il serait trop long) ;
+ *   marks : nouveau `autoUntil` par mission.
  */
 export function autoFillPlan(state, now = new Date()) {
   const entries = [];
@@ -56,9 +58,11 @@ export function autoFillPlan(state, now = new Date()) {
       if (m.workDays.includes(isoWeekday(d))) {
         const end = shiftEnd(d, m.plannedStart, m.plannedEnd);
         if (!end || end > now) break; // journée pas encore terminée : on s'arrête là
-        if (!pointed.has(`${m.id}|${d}`)) {
+        // Identifiant déterministe : deux iPhone partagés produisent le même pointage.
+        const id = autoEntryId(m.id, d);
+        if (!pointed.has(`${m.id}|${d}`) && !(id && state.deleted?.[id] !== undefined)) {
           entries.push({
-            missionId: m.id, date: d, start: m.plannedStart, end: m.plannedEnd,
+            id, missionId: m.id, date: d, start: m.plannedStart, end: m.plannedEnd,
             breakMinutes: m.plannedBreak, durationMinutes: null, note: '', auto: true,
           });
         }

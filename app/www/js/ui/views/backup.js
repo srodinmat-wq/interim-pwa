@@ -73,6 +73,8 @@ export function backupView(ctx) {
       hide();
     }
     if (!await confirmDialog(`Remplacer toutes les données actuelles (${summarize(ctx.state)}) par celles de la sauvegarde (${summarize(restored)}) ?`, { title: 'Restaurer ?', ok: 'Remplacer', danger: true })) return;
+    // Le mot de passe de partage est propre à cet iPhone : il n'est jamais dans un fichier.
+    restored.share = ctx.state.share;
     session.replaceState(restored);
     await session.flush();
     toast('Sauvegarde restaurée.');

@@ -261,3 +261,23 @@ export function monthlySeries(entries, endMonth, count = 12) {
     return { month, minutes: totals.get(month) ?? 0 };
   });
 }
+
+/**
+ * Taux de remplissage du mois par rapport à une base mensuelle (151 h par défaut,
+ * soit environ 35 h × 52 semaines ÷ 12 mois).
+ *  - plannedPct : heures prévues au planning / base ;
+ *  - donePct    : heures effectuées (pointées) / base ;
+ *  - missing    : heures à trouver pour atteindre la base (0 si atteinte) ;
+ *  - over       : heures prévues au-delà de la base.
+ */
+export function monthFill(plan, baseHours) {
+  const base = Math.round(baseHours * 60);
+  const pct = (min) => (base ? Math.round((min / base) * 100) : 0);
+  return {
+    base,
+    plannedPct: pct(plan.planned),
+    donePct: pct(plan.done),
+    missing: Math.max(0, base - plan.planned),
+    over: Math.max(0, plan.planned - base),
+  };
+}

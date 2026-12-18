@@ -15,6 +15,7 @@ import * as cryptoClient from './crypto-client.js';
 import * as store from './store.js';
 import { emptyState } from './lib/model.js';
 import { validateState } from './lib/validate.js';
+import { snapshotRecords, stampChanges } from './lib/sync.js';
 
 let state = null;
 let locked = true;
@@ -84,7 +85,11 @@ export async function create(passwordText, initial = emptyState()) {
  */
 export function mutate(fn, { render = true } = {}) {
   if (!state) throw new Error('Session verrouillée');
+  // Horodatage automatique des enregistrements modifiés et mémoire des
+  // suppressions : indispensable pour fusionner deux iPhone partagés.
+  const before = snapshotRecords(state);
   const out = fn(state);
+  stampChanges(before, state);
   scheduleSave();
   emit('change', { render });
   return out;

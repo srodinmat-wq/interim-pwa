@@ -86,10 +86,11 @@ export function settingsView(ctx) {
           h('span', { 'aria-label': ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][i] }, l)))),
         h('small', { class: 'error' }))),
 
-    block('Heures supplémentaires', 'Règle légale par défaut : au-delà de 35 h puis de 43 h par semaine (lundi–dimanche).',
+    block('Heures', 'Base mensuelle : sert au taux de remplissage du Planning (151 h ≈ 35 h × 52 semaines ÷ 12). Heures sup : au-delà de 35 h puis de 43 h par semaine (lundi–dimanche).',
+      field('Base mensuelle (h)', input('monthlyBase', String(s.monthlyBase), { inputmode: 'decimal' }), { name: 'monthlyBase' }),
       h('div', { class: 'field-row' },
-        field('Seuil 1 (h)', input('overtime.threshold1', String(s.overtime.threshold1), { inputmode: 'decimal' }), { name: 'threshold1' }),
-        field('Seuil 2 (h)', input('overtime.threshold2', String(s.overtime.threshold2), { inputmode: 'decimal' }), { name: 'threshold2' })),
+        field('Seuil heures sup 1 (h)', input('overtime.threshold1', String(s.overtime.threshold1), { inputmode: 'decimal' }), { name: 'threshold1' }),
+        field('Seuil heures sup 2 (h)', input('overtime.threshold2', String(s.overtime.threshold2), { inputmode: 'decimal' }), { name: 'threshold2' })),
       field('Calcul', select('overtime.scope', scopes, s.overtime.scope))),
 
     block('Rappels', reminderInfo(),
@@ -122,6 +123,13 @@ export function settingsView(ctx) {
             saveForm(ctx, form, status);
           },
         }))),
+
+    block('Verrouillage', 'Si vous revenez dans l\u2019app avant ce délai, tout est intact sans mot de passe. Après, elle se verrouille et la saisie en cours est conservée. Inactivité : verrouillage après 1 minute.',
+      field('En arrière-plan', select('lockGrace', [
+        { value: '0', label: 'Verrouiller immédiatement' },
+        { value: '30', label: 'Après 30 secondes' },
+        { value: '120', label: 'Après 2 minutes' },
+      ], String(s.lockGrace)))),
 
     block('Confidentialité', 'La position n’est demandée que lorsque vous touchez « Utiliser ma position » sur la fiche d’un lieu.',
       toggle('geolocation', 'Localisation des lieux', s.geolocation)));

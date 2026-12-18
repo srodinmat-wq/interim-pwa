@@ -52,6 +52,7 @@ export function profileView(ctx) {
     navRow({ href: '#/sites', icon: 'pin', tint: 'orange', title: 'Lieux de travail', value: String(state.sites.length) }),
   ]),
   group('Échanges', [
+    navRow({ href: '#/partage', icon: 'user', tint: 'indigo', title: 'Partager mon espace', value: state.share.password ? 'Activé' : null }),
     navRow({ href: '#/import', icon: 'import', tint: 'green', title: 'Importer depuis Calendrier' }),
     navRow({ href: '#/export', icon: 'export', tint: 'purple', title: 'Exporter (Obsidian, CSV, Calendrier)' }),
     navRow({ href: '#/backup', icon: 'archive', tint: 'gray', title: 'Sauvegarde et restauration' }),

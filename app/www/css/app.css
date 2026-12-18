@@ -206,6 +206,9 @@ h1, h2, h3 { line-height: 1.2; margin: 0; }
 .group-title { font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 1rem 0.4rem; font-weight: 500; }
 .group-body { background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .group-footer { color: var(--muted); font-size: 0.8em; margin: 0.45rem 1rem 0; }
+/* Champs et formulaires placés directement dans une liste groupée : marges intérieures. */
+.list > li > .field { margin: 0; padding: 0.55rem 1rem; }
+.list > li > .form { padding: 0.3rem 1rem 1rem; }
 
 .list { list-style: none; margin: 0; padding: 0; }
 .list > li { position: relative; }
@@ -433,6 +436,29 @@ label.chip input:focus-visible + span { outline: 3px solid var(--accent); outlin
 .mini-progress > span { display: block; height: 100%; background: var(--mint-bright); border-radius: 3px; }
 .empty-day { text-align: center; color: var(--text); }
 
+/* ---------- Remplissage du mois (Planning) ---------- */
+
+.fill-card { display: grid; gap: 0.7rem; }
+.fill-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+.fill-status { margin: 0; font-weight: 600; font-size: 0.95em; }
+.fill-pct { flex: none; white-space: nowrap; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.fill-pct.full { color: var(--mint); }
+.fill-bar { position: relative; height: 14px; border-radius: 7px; background: var(--track); overflow: hidden; }
+.fill-planned, .fill-done { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; }
+.fill-planned { background: color-mix(in srgb, var(--accent) 35%, var(--track)); }
+.fill-done { background: var(--accent); }
+.fill-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.84em; color: var(--muted); }
+.fill-legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.dot-planned { background: color-mix(in srgb, var(--accent) 35%, var(--track)); }
+
+/* ---------- Écran de confidentialité (app en arrière-plan) ---------- */
+
+html.privacy #app { visibility: hidden; }
+html.privacy body::after {
+  content: "Intérim"; position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
+  background: var(--bg); color: var(--muted); font-size: 1.4rem; font-weight: 700;
+}
+
 /* ---------- Profil ---------- */
 
 .profile-head { display: flex; align-items: center; gap: 1.1rem; margin-top: 0.6rem; }
@@ -614,7 +640,7 @@ details.week > summary { padding: 0 1rem; color: var(--text); }
 }
 
 @media (forced-colors: active) {
-  .cal-bars .cal-bar, .dot, .ranked-fill, .mini-progress > span, .legend-dot { forced-color-adjust: none; background: CanvasText; }
+  .cal-bars .cal-bar, .dot, .ranked-fill, .mini-progress > span, .legend-dot, .fill-done { forced-color-adjust: none; background: CanvasText; }
   .lc-line { stroke: CanvasText; } .lc-dot { fill: CanvasText; } .ring-part { stroke: CanvasText; }
   input.switch { border: 1px solid CanvasText; }
 }

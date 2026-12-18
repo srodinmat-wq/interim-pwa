@@ -65,6 +65,8 @@ function numIn(errors, key, raw, min, max) {
   return n;
 }
 
+// Horodatage de dernière modification (ms) : sert à fusionner deux appareils partagés.
+const stampOf = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
 const keepId = (id) => (typeof id === 'string' && ID_RE.test(id) ? id : newId());
 const result = (value, errors, warnings = []) => ({ ok: Object.keys(errors).length === 0, value, errors, warnings });
 const sameName = (a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
@@ -77,6 +79,7 @@ export function validateAgency(input, { agencies = [] } = {}) {
   const errors = {};
   const value = {
     id: keepId(input.id),
+    updatedAt: stampOf(input.updatedAt),
     name: text(errors, 'name', input.name, { required: true }),
     contactName: text(errors, 'contactName', input.contactName, { max: LIMITS.person }),
     phone: text(errors, 'phone', input.phone, { max: LIMITS.phone, pattern: PHONE_RE, patternMsg: 'Numéro de téléphone invalide' }),
@@ -99,6 +102,7 @@ export function validateSite(input, { sites = [] } = {}) {
   const errors = {};
   const value = {
     id: keepId(input.id),
+    updatedAt: stampOf(input.updatedAt),
     name: text(errors, 'name', input.name, { required: true }),
     address: text(errors, 'address', input.address, { max: LIMITS.address, multiline: true }),
     contactName: text(errors, 'contactName', input.contactName, { max: LIMITS.person }),
@@ -139,6 +143,7 @@ export function validateMission(input, { agencies = [], sites = [] } = {}) {
   const errors = {};
   const value = {
     id: keepId(input.id),
+    updatedAt: stampOf(input.updatedAt),
     agencyId: String(input.agencyId ?? ''),
     siteId: String(input.siteId ?? ''),
     position: text(errors, 'position', input.position, { required: true, max: LIMITS.position }),
@@ -192,6 +197,7 @@ export function validateEntry(input, { missions = [] } = {}) {
   const mode = input.mode ?? (input.durationMinutes !== null && input.durationMinutes !== undefined && input.durationMinutes !== '' ? 'duree' : 'horaires');
   const value = {
     id: keepId(input.id),
+    updatedAt: stampOf(input.updatedAt),
     missionId: String(input.missionId ?? ''),
     date: String(input.date ?? ''),
     start: null,
@@ -281,8 +287,12 @@ export function validateSettings(input) {
   const defWorkDays = workDaysOf(def.workDays ?? d.defaults.workDays, defErrors);
   if (defErrors.workDays) errors.defaultWorkDays = defErrors.workDays;
 
+  const lockGrace = [0, 30, 120].includes(Number(input.lockGrace)) ? Number(input.lockGrace) : d.lockGrace;
+  const monthlyBase = numIn(errors, 'monthlyBase', input.monthlyBase ?? d.monthlyBase, 1, 400);
   const value = {
     autoFill: input.autoFill !== false,
+    lockGrace,
+    monthlyBase: monthlyBase ?? d.monthlyBase,
     overtime: {
       threshold1: t1 ?? d.overtime.threshold1,
       threshold2: t2 ?? d.overtime.threshold2,
@@ -335,6 +345,32 @@ export function validateProfile(input = {}) {
 // --------------------------------------------------------------------------
 
 export class StateError extends Error {}
+
+/** Suppressions à propager aux appareils partagés : { id: horodatage ms }. */
+function validDeleted(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [k, v] of Object.entries(raw)) if (ID_RE.test(k) && Number.isSafeInteger(v) && v >= 0) out[k] = v;
+  }
+  return out;
+}
+
+/** Partage : mot de passe commun (stocké chiffré avec le reste) et dates des derniers échanges. */
+function validShare(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const password = typeof r.password === 'string' && [...r.password].length <= 200 ? r.password : '';
+  const stamp = (v) => (Number.isSafeInteger(v) && v > 0 ? v : null);
+  return { password, lastSent: stamp(r.lastSent), lastReceived: stamp(r.lastReceived) };
+}
+
+/** Saisie en cours conservée au verrouillage : { hash, at, fields: [[formIdx, elIdx, name, value]] }. */
+function validDraft(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.hash !== 'string' || !raw.hash.startsWith('#/') || raw.hash.length > 300) return null;
+  if (!Number.isSafeInteger(raw.at) || !Array.isArray(raw.fields) || raw.fields.length > 300) return null;
+  const fields = raw.fields.filter((f) => Array.isArray(f) && f.length === 4 && Number.isInteger(f[0]) && Number.isInteger(f[1])
+    && typeof f[2] === 'string' && f[2].length <= 100 && typeof f[3] === 'string' && f[3].length <= 5000);
+  return { hash: raw.hash, at: raw.at, fields };
+}
 
 /**
  * Valide en profondeur un état importé : chaque entité repasse par son
@@ -392,6 +428,9 @@ export function validateState(raw) {
   if (!profile.ok) throw new StateError('Profil invalide');
   state.profile = profile.value;
   state.createdAt = isValidDate(raw.createdAt) ? raw.createdAt : todayLocal();
+  state.deleted = validDeleted(raw.deleted);
+  state.share = validShare(raw.share);
+  state.draft = validDraft(raw.draft);
   if (raw.notified && typeof raw.notified === 'object') {
     for (const [k, v] of Object.entries(raw.notified)) {
       if (/^[A-Za-z0-9:-]{1,120}$/.test(k) && isValidDate(v)) state.notified[k] = v;

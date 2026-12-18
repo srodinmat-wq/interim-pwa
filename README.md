@@ -10,6 +10,8 @@ nouvelle mission, importer depuis le Calendrier iOS). Les journées prévues son
 automatiquement** une fois terminées.
 
 - **Aucun serveur, aucun compte, aucun traceur.** Les données restent sur l'iPhone.
+  Un espace peut être **partagé avec un second iPhone** par fichier chiffré, sans serveur
+  ([docs/PARTAGE.md](docs/PARTAGE.md)).
 - **Tout est chiffré avant d'être écrit** (Argon2id + AES-256-GCM), par un module Rust compilé en WebAssembly.
 - **Interface en français**, mode sombre, Dynamic Type, utilisable d'une main.
 - **Aucun montant ni calcul de rémunération** (volontairement absent).
@@ -17,6 +19,7 @@ automatiquement** une fois terminées.
 > Documents complémentaires :
 > [Installation sur iPhone](docs/INSTALL-IPHONE.md) ·
 > [Import depuis le Calendrier iOS](docs/RACCOURCI-CALENDRIER.md) ·
+> [Partage avec un second iPhone](docs/PARTAGE.md) ·
 > [Scénario de test manuel](docs/TESTS-MANUELS.md) ·
 > [Hypothèses à valider](docs/HYPOTHESES.md)
 
@@ -55,18 +58,19 @@ interim-pwa/
 │           ├── crypto-worker.js  # worker : charge le WASM, détient le mot de passe
 │           ├── lib/              # logique métier pure (testée)
 │           │   ├── dates.js  time.js  hours.js  overlap.js  filters.js
-│           │   ├── autofill.js  calendar-import.js
+│           │   ├── autofill.js  calendar-import.js  sync.js
 │           │   ├── markdown.js  obsidian.js  csv.js  ics.js  reminders.js
 │           │   └── model.js  validate.js
 │           └── ui/               # interface (DOM sans innerHTML)
-│               ├── dom.js components.js icons.js format.js share.js
+│               ├── dom.js components.js icons.js format.js share.js fill.js
 │               ├── notify.js updates.js backup-io.js
 │               └── views/        # lock, dashboard, missions, entries, calendar,
-│                                 # stats, profile, import, export, directory,
-│                                 # backup, settings
+│                                 # stats, profile, import, share, export,
+│                                 # directory, backup, settings
 └── docs/
     ├── INSTALL-IPHONE.md
     ├── RACCOURCI-CALENDRIER.md
+    ├── PARTAGE.md
     ├── TESTS-MANUELS.md
     └── HYPOTHESES.md
 ```
@@ -225,10 +229,12 @@ puis lancer l'app depuis son icône et créer le mot de passe.
 
 - IndexedDB contient un seul enregistrement `{ format: 1, bytes: <octets chiffrés> }`.
   Rien dans `localStorage`, `sessionStorage` ni les cookies (vérifié par les tests).
-- Verrouillage au lancement, après **1 minute d'inactivité**, et dès le **passage en arrière-plan**
-  (changement d'app, verrouillage de l'écran, ouverture d'Obsidian). L'interface est effacée
-  immédiatement (l'aperçu du sélecteur d'apps ne montre rien), l'état déchiffré est abandonné et
-  le worker remet à zéro les octets du mot de passe.
+- Verrouillage au lancement, après **1 minute d'inactivité**, et en **arrière-plan** : l'écran
+  est masqué aussitôt (l'aperçu du sélecteur d'apps ne montre rien) ; si vous revenez avant le
+  délai choisi (30 s par défaut, réglable : immédiat, 30 s, 2 min), tout est intact ; au-delà,
+  l'app se verrouille, l'état déchiffré est abandonné et le worker remet à zéro les octets du
+  mot de passe. La **saisie en cours** est conservée (chiffrée) et remise en place après le
+  déverrouillage.
 - Limite honnête : JavaScript ne permet pas d'effacer de force une chaîne de la mémoire ; l'app
   supprime toutes les références et les tampons transférés, le moteur libère ensuite la mémoire.
 - Après 3 échecs de mot de passe, délai croissant (5 s, 10 s, 20 s… jusqu'à 5 min). La vraie
@@ -268,6 +274,7 @@ Settings (unique)
 | **TimeEntry** | id, missionId → Mission, date, start, end, breakMinutes, durationMinutes (saisie directe), note |
 | **Settings** | autoFill, overtime `{threshold1, threshold2, scope}`, obsidian `{vault, exportDetail, maxUriLength, modèles…}`, reminders, geolocation, defaults |
 | **Profile** | firstName, lastName, job (privé, jamais exporté) |
+| **Partage** | `updatedAt` (ms) sur chaque agence, lieu, mission, pointage ; `deleted` { id: ms } ; `share` (mot de passe de partage chiffré, jamais exporté) |
 
 Règles : une agence ou un lieu utilisé par une mission ne peut pas être supprimé ; supprimer une
 mission supprime ses pointages. Le planning de la mission donne les heures **prévues** ; les
@@ -283,6 +290,8 @@ pointages donnent les heures **réelles** (l'écart est affiché).
   franchit le seuil.
 - Pointage automatique : une journée prévue est comptée dès que son horaire de fin est passé
   (désactivable). Un pointage supprimé (absence) ne revient pas.
+- Remplissage du mois (onglet Planning) : heures prévues ÷ base mensuelle (151 h par défaut,
+  ≈ 35 h × 52 ÷ 12, réglable), avec les heures effectuées et ce qu'il manque.
 - Statistiques : pour le mois choisi, heures **prévues** (planning), **effectuées** (pointages) et
   **reste prévu** (ou écart pour un mois passé), avec la courbe des 12 derniers mois.
 - Détails et cas limites : [docs/HYPOTHESES.md](docs/HYPOTHESES.md).

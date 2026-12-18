@@ -1,5 +1,9 @@
-// Format des sauvegardes : JSON { format, version, exportedAt, state }
-// chiffré par crypto-core (sel || nonce || texte chiffré et tag).
+// Format des sauvegardes et des fichiers de partage :
+// JSON { format, version, exportedAt, kind, from, state } chiffré par crypto-core
+// (sel || nonce || texte chiffré et tag).
+//  - kind 'backup' : sauvegarde personnelle ;
+//  - kind 'share'  : invitation ou synchronisation entre iPhone partagés.
+// Le mot de passe de partage et la saisie en cours ne sortent JAMAIS de l'appareil.
 import * as cryptoClient from '../crypto-client.js';
 import { validateState, StateError } from '../lib/validate.js';
 
@@ -8,14 +12,24 @@ export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
 const encoder = new TextEncoder();
 
-/** Chiffre une sauvegarde complète avec le mot de passe donné. → Uint8Array */
-export function encryptBackup(state, passwordText, now = new Date()) {
-  const payload = JSON.stringify({ format: BACKUP_FORMAT, version: 1, exportedAt: now.toISOString(), state });
+/** Copie exportable de l'état : sans secret ni brouillon. */
+export function exportableState(state) {
+  return { ...state, share: { password: '', lastSent: null, lastReceived: null }, draft: null };
+}
+
+/** Chiffre l'espace complet avec le mot de passe donné. → Uint8Array */
+export function encryptBackup(state, passwordText, { kind = 'backup', from = '', now = new Date() } = {}) {
+  const payload = JSON.stringify({
+    format: BACKUP_FORMAT, version: 1, exportedAt: now.toISOString(), kind, from, state: exportableState(state),
+  });
   return cryptoClient.encryptWith(encoder.encode(passwordText), encoder.encode(payload));
 }
 
-/** Lit, déchiffre et valide un fichier de sauvegarde. → état propre */
-export async function decryptBackup(file, passwordText) {
+/**
+ * Lit, déchiffre et valide un fichier.
+ * @returns {Promise<{ state, kind: 'backup' | 'share', from: string, exportedAt: string }>}
+ */
+export async function readBackup(file, passwordText) {
   if (file.size > MAX_BACKUP_BYTES) throw new StateError('Fichier trop volumineux');
   const data = new Uint8Array(await file.arrayBuffer());
   const plaintext = await cryptoClient.decryptWith(encoder.encode(passwordText), data);
@@ -23,12 +37,22 @@ export async function decryptBackup(file, passwordText) {
   try {
     parsed = JSON.parse(new TextDecoder().decode(plaintext));
   } catch {
-    throw new StateError('Sauvegarde illisible');
+    throw new StateError('Fichier illisible');
   } finally {
     plaintext.fill(0);
   }
   if (!parsed || parsed.format !== BACKUP_FORMAT || parsed.version !== 1) throw new StateError("Ce fichier n'est pas une sauvegarde de l'application");
-  return validateState(parsed.state);
+  return {
+    state: validateState(parsed.state),
+    kind: parsed.kind === 'share' ? 'share' : 'backup',
+    from: typeof parsed.from === 'string' ? parsed.from.slice(0, 60) : '',
+    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt.slice(0, 40) : '',
+  };
+}
+
+/** Compatibilité : seul l'état. */
+export async function decryptBackup(file, passwordText) {
+  return (await readBackup(file, passwordText)).state;
 }
 
 export const summarize = (s) => `${s.agencies.length} agence(s), ${s.sites.length} lieu(x), ${s.missions.length} mission(s), ${s.entries.length} pointage(s)`;

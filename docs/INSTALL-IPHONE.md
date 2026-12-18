@@ -61,6 +61,12 @@ fiables, utilisez **Exporter → Rappels dans Calendrier (.ics)** (étape 5).
 Suivez [RACCOURCI-CALENDRIER.md](RACCOURCI-CALENDRIER.md) : un raccourci iOS copie vos
 événements « Intérim », puis dans l'app **+ → Importer depuis Calendrier → Coller**.
 
+## 4 ter. Partager l'espace avec un second iPhone (facultatif)
+
+Voir [PARTAGE.md](PARTAGE.md) : Profil → Partager mon espace → mot de passe de partage →
+invitation par AirDrop ; l'autre iPhone choisit « rejoindre un espace partagé » au premier
+lancement.
+
 ## 5. Importer les rappels dans Calendrier (recommandé)
 
 1. Dans l'app Calendrier d'iOS, créez un calendrier « Intérim » (Calendriers → Ajouter un calendrier).

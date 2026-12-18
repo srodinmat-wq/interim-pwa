@@ -12,6 +12,7 @@ import { formatDuration, formatHours } from '../../lib/time.js';
 import { scheduleLabel } from '../../lib/markdown.js';
 import { OVERTIME_SCOPES } from '../../lib/model.js';
 import { agencyColor, agencyName, siteName, planningTabs } from '../format.js';
+import { fillCard } from '../fill.js';
 
 let selectedDay = null;
 export function resetCalendar() { selectedDay = null; }
@@ -192,6 +193,7 @@ export function calendarView(ctx) {
 
   return page({ title: 'Planning', large: true },
     planningTabs('calendar'),
+    state.missions.length ? fillCard(state, monthKey(anchor), today) : null,
     h('div', { class: 'segmented segmented-sm', role: 'tablist', 'aria-label': 'Affichage' },
       h('a', { href: link('mois', anchor), role: 'tab', 'aria-selected': mode === 'mois' ? 'true' : 'false', class: mode === 'mois' ? 'on' : '' }, 'Mois'),
       h('a', { href: link('semaine', anchor), role: 'tab', 'aria-selected': mode === 'semaine' ? 'true' : 'false', class: mode === 'semaine' ? 'on' : '' }, 'Semaine')),

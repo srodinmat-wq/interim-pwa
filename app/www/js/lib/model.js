@@ -21,6 +21,10 @@
 //   Mission.autoUntil  dernier jour traité par le pointage automatique (ou null)
 //   TimeEntry.auto     true si le pointage a été créé automatiquement
 //   Settings.autoFill  pointage automatique des journées prévues terminées
+//   *.updatedAt        horodatage (ms) de dernière modification, pour la fusion
+//   State.deleted      { id: ms } suppressions à propager aux appareils partagés
+//   State.share        mot de passe de partage (chiffré avec le reste) et derniers échanges
+//   State.draft        saisie en cours conservée au verrouillage
 //
 // L'état complet est sérialisé en JSON puis chiffré d'un seul bloc par crypto-core.
 
@@ -53,6 +57,10 @@ export function defaultSettings() {
   return {
     // Pointage automatique : une journée prévue est comptée dès que son horaire est passé.
     autoFill: true,
+    // Délai avant verrouillage quand l'app passe en arrière-plan (secondes) : 0, 30 ou 120.
+    lockGrace: 30,
+    // Base mensuelle de référence pour le taux de remplissage du planning (heures).
+    monthlyBase: 151,
     overtime: { threshold1: 35, threshold2: 43, scope: 'agency' },
     obsidian: {
       vault: '',
@@ -84,6 +92,11 @@ export function emptyState() {
     settings: defaultSettings(),
     profile: emptyProfile(),
     createdAt: todayLocal(),
+    // Partage entre appareils (voir lib/sync.js) : suppressions à propager, mot de passe commun.
+    deleted: {},
+    share: { password: '', lastSent: null, lastReceived: null },
+    // Saisie en cours conservée lors d'un verrouillage (restaurée après déverrouillage).
+    draft: null,
     // Clés des rappels déjà affichés : { "missionId:veille": "2026-11-30" }
     notified: {},
   };

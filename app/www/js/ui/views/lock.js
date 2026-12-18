@@ -3,7 +3,7 @@ import { h } from '../dom.js';
 import { field, input, button, busy, notice, confirmDialog, toast, checkbox } from '../components.js';
 import { icon } from '../icons.js';
 import * as session from '../../session.js';
-import { decryptBackup, summarize } from '../backup-io.js';
+import { readBackup, summarize } from '../backup-io.js';
 import { StateError } from '../../lib/validate.js';
 
 export const MIN_PASSWORD = 10;
@@ -128,15 +128,15 @@ export function renderSetup(root) {
 function restoreBlock() {
   const error = h('p', { class: 'lock-error', role: 'alert' });
   const file = h('input', { type: 'file', name: 'file', accept: '.interim,application/octet-stream' });
-  const keep = checkbox('keep', 'Garder le mot de passe de la sauvegarde comme mot de passe principal', true);
+  const keep = checkbox('keep', 'Utiliser aussi ce mot de passe pour déverrouiller l\u2019app', true);
   const newFields = h('div', { hidden: true },
     field('Nouveau mot de passe', passwordInput('password', 'new-password')),
     field('Confirmer', passwordInput('confirm', 'new-password')));
   keep.querySelector('input').addEventListener('change', (e) => { newFields.hidden = e.target.checked; });
 
   const form = h('form', { class: 'form', novalidate: true },
-    field('Fichier de sauvegarde (.interim)', file),
-    field('Mot de passe de la sauvegarde', passwordInput('backupPassword', 'off')),
+    field('Fichier (.interim)', file),
+    field('Mot de passe de la sauvegarde', passwordInput('backupPassword', 'off'), { hint: 'Pour un espace partagé : le mot de passe de partage.' }),
     keep, newFields, error,
     button('Restaurer', { type: 'submit', kind: 'secondary', className: 'btn-block' }));
 
@@ -154,16 +154,21 @@ function restoreBlock() {
       return;
     }
     let restored;
-    let hide = await busy('Déchiffrement de la sauvegarde…');
+    let kind = 'backup';
+    let hide = await busy('Déchiffrement…');
     try {
-      restored = await decryptBackup(file.files[0], backupPassword);
+      ({ state: restored, kind } = await readBackup(file.files[0], backupPassword));
+      // Invitation d'un espace partagé : on garde le mot de passe de partage
+      // (chiffré avec le reste) pour les synchronisations suivantes.
+      if (kind === 'share') restored.share = { password: backupPassword, lastSent: null, lastReceived: Date.now() };
     } catch (err) {
       error.textContent = err instanceof StateError ? err.message : 'Mot de passe incorrect ou fichier illisible.';
       return;
     } finally {
       hide();
     }
-    if (!await confirmDialog(`Sauvegarde valide : ${summarize(restored)}. La restaurer sur cet appareil ?`, { ok: 'Restaurer' })) return;
+    const what = kind === 'share' ? 'Espace partagé' : 'Sauvegarde valide';
+    if (!await confirmDialog(`${what} : ${summarize(restored)}. L\u2019installer sur cet appareil ?`, { ok: kind === 'share' ? 'Rejoindre' : 'Restaurer' })) return;
     hide = await busy('Chiffrement des données restaurées…');
     try {
       await session.create(keepPw ? backupPassword : password, restored);
@@ -175,5 +180,5 @@ function restoreBlock() {
     }
   });
 
-  return h('details', { class: 'lock-forgot' }, h('summary', {}, 'Restaurer une sauvegarde'), form);
+  return h('details', { class: 'lock-forgot' }, h('summary', {}, 'Restaurer une sauvegarde ou rejoindre un espace partagé'), form);
 }

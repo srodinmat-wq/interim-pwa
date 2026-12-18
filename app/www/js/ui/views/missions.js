@@ -15,6 +15,7 @@ import {
 import { eachDay, formatDateFr, isoWeekKey, weekStart, WEEKDAYS_LETTER, minDate } from '../../lib/dates.js';
 import { formatDuration, formatHours } from '../../lib/time.js';
 import { scheduleLabel } from '../../lib/markdown.js';
+import { fillCard } from '../fill.js';
 import { shiftEnd } from '../../lib/autofill.js';
 import {
   agencyName, siteName, statusBadge, plannedText, workDaysText, periodText, missionLabel, planningTabs,
@@ -89,6 +90,7 @@ export function listView(ctx) {
   refresh();
   return page({ title: 'Planning', large: true, action: h('a', { class: 'icon-btn icon-btn-lg', href: '#/missions/new', 'aria-label': 'Nouvelle mission' }, icon('plus')) },
     planningTabs('missions'),
+    ctx.state.missions.length ? fillCard(ctx.state, ctx.today.slice(0, 7), ctx.today) : null,
     overlapBanner(ctx.state),
     h('div', { class: 'search' }, search),
     filterPanel(ctx, refresh),

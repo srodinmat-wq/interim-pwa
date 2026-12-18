@@ -130,6 +130,23 @@ eux aussi modifiables. Points à confirmer dans la documentation :
   semaine). Les règles de répétition d'un .ics ne sont pas développées (le raccourci, lui,
   renvoie chaque occurrence). Pause par défaut appliquée si l'événement dure 6 h ou plus.
 
+## 6 ter. Partage, reprise après sortie, remplissage
+
+- **Partage entre deux iPhone** : cette fonction revient sur deux règles de départ (« usage
+  strictement personnel, pas de partage ») à votre demande. Elle respecte la troisième (« aucun
+  serveur ») : synchronisation par échange de fichiers chiffrés, fusion « la modification la
+  plus récente gagne », suppressions propagées pendant un an, agences/lieux utilisés jamais
+  supprimés, homonymes réunis. Pas de temps réel (il faudrait un serveur relais).
+- Les horloges des deux iPhone servent à départager deux modifications du même élément : elles
+  doivent être à l'heure (réglage automatique d'iOS).
+- **Sortie de l'app** : délai de 30 s par défaut avant verrouillage (au lieu d'immédiat dans le
+  cahier des charges initial), à votre demande ; réglable sur « immédiat ». Pendant ce délai, le
+  mot de passe reste dans le worker. La saisie des formulaires est conservée chiffrée au
+  verrouillage (24 h max ; si iOS ferme l'app, elle est restaurée dans les 15 min).
+- **Remplissage** : base 151 h (≈ 151,67 h légales, arrondie comme demandé), calculé sur les
+  heures **prévues** au planning du mois (missions avec horaires), avec les heures effectuées
+  en second indicateur.
+
 ## 7. Statut des missions
 
 Par défaut **« Automatique »** : à venir avant le début, en cours entre les dates, terminée

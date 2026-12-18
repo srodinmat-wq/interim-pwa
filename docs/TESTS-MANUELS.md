@@ -47,6 +47,21 @@ Mot de passe de test conseillé : `ma phrase de test 2026` (à effacer ensuite v
 | AT6 | Ajouter au planning | Missions créées (Planning → Missions) ; les journées passées sont pointées automatiquement |
 | AT7 | Importer un fichier .ics (invitation) | Même résultat |
 
+## A quater. Partage, retour rapide, remplissage
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| AQ1 | Ouvrir une saisie (Pointer), taper une note, revenir à l'écran d'accueil iOS 2 s, rouvrir | App non verrouillée, note toujours là ; l'aperçu du sélecteur d'apps ne montrait que « Intérim » |
+| AQ2 | Même chose en restant 1 min hors de l'app | Verrouillée ; après déverrouillage : « Saisie en cours restaurée », note remise |
+| AQ3 | Réglages → Verrouillage → Immédiatement, puis sortir 2 s | Verrouillée aussitôt, saisie restaurée après déverrouillage |
+| AQ4 | Planning | Carte « Remplissage · mois » : % des heures prévues sur 151 h, heures effectuées, « Il manque … h » |
+| AQ5 | Réglages → Heures → Base mensuelle = 140 | Le pourcentage du Planning change |
+| AQ6 | Profil → Partager mon espace → mot de passe de partage → Créer l'invitation → AirDrop | Fichier reçu sur l'autre iPhone |
+| AQ7 | Autre iPhone : installer l'app, « rejoindre un espace partagé » avec le fichier et le mot de passe | L'espace complet apparaît |
+| AQ8 | Chacun ajoute une mission ; B → Envoyer ; A → Recevoir | Résumé « ajouts / modifications / suppressions », puis les deux missions chez A |
+| AQ9 | A supprime une mission ; A → Envoyer ; B → Recevoir | La mission disparaît chez B |
+| AQ10 | B change le mot de passe de partage puis reçoit un fichier de A | « mot de passe de partage différent », rien n'est modifié |
+
 ## B. Saisie des données
 
 | # | Action | Résultat attendu |

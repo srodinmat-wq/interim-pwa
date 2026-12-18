@@ -129,6 +129,12 @@ assert.equal(await page.locator('.list a.row').count(), 1);
 await shot('05-liste');
 await page.getByRole('searchbox').fill('');
 
+step('planning : remplissage du mois (base 151 h)');
+await go('#/calendar');
+await page.getByText(/Remplissage · /).waitFor();
+assert.match(await page.locator('.fill-pct').innerText(), /^\d+ %$/);
+assert.ok((await page.locator('.fill-legend').innerText()).includes('Base 151 h'));
+
 for (const [hash, name] of [['#/calendar', '06-calendrier-mois'], ['#/calendar?vue=semaine', '07-calendrier-semaine'], ['#/stats', '08-stats']]) {
   step(name);
   await go(hash);
@@ -140,7 +146,7 @@ step('réglages : nom du coffre (enregistrement automatique)');
 await go('#/settings');
 await page.getByLabel('Nom du coffre').fill('Mon Coffre');
 await page.getByLabel('Nom du coffre').evaluate((el) => el.blur());
-await page.getByText('Enregistré').waitFor();
+await page.getByText('Enregistré', { exact: true }).waitFor();
 
 step('export Obsidian');
 await go('#/export');
@@ -259,13 +265,51 @@ assert.ok((await bodyText()).includes('Verrouiller maintenant'), 'la page affich
 await go('#/missions');
 assert.ok((await bodyText()).includes('Cariste'));
 
-step('verrouillage au passage en arrière-plan');
-await page.evaluate(() => {
+const hideApp = () => page.evaluate(() => {
   Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
   document.dispatchEvent(new Event('visibilitychange'));
 });
+const showApp = () => page.evaluate(() => {
+  delete document.visibilityState;
+  document.dispatchEvent(new Event('visibilitychange'));
+});
+
+step('sortie de 2 s puis retour : saisie intacte, pas de verrouillage');
+await go('#/entries/new');
+await page.getByLabel('Note (privée, jamais exportée)').fill('saisie en cours');
+await hideApp();
+assert.ok(await page.evaluate(() => document.documentElement.classList.contains('privacy')), 'écran masqué en arrière-plan');
+await showApp();
+await page.waitForTimeout(200);
+assert.ok(await page.locator('.tabbar').isVisible(), 'toujours déverrouillée');
+assert.equal(await page.getByLabel('Note (privée, jamais exportée)').inputValue(), 'saisie en cours');
+assert.ok(!(await page.evaluate(() => document.documentElement.classList.contains('privacy'))));
+
+step('verrouillage immédiat (réglage) : la saisie est restaurée après déverrouillage');
+await go('#/settings');
+await page.getByLabel('En arrière-plan').selectOption('0');
+await page.getByText('Enregistré', { exact: true }).waitFor();
+await go('#/entries/new');
+await page.getByLabel('Note (privée, jamais exportée)').fill('brouillon conservé');
+await hideApp();
 await page.getByText('Application verrouillée').waitFor();
-await page.evaluate(() => { delete document.visibilityState; });
+await showApp();
+assert.ok(!(await bodyText()).includes('brouillon conservé'));
+await page.getByLabel('Mot de passe').fill(PASSWORD);
+await page.getByRole('button', { name: 'Déverrouiller' }).click();
+await page.getByText('Saisie en cours restaurée.').waitFor();
+assert.equal(await page.getByLabel('Note (privée, jamais exportée)').inputValue(), 'brouillon conservé');
+await go('#/settings');
+await page.getByLabel('En arrière-plan').selectOption('30');
+await page.getByText('Enregistré', { exact: true }).waitFor();
+
+step('verrouillage au passage en arrière-plan (au-delà du délai)');
+await go('#/settings');
+await page.getByLabel('En arrière-plan').selectOption('0');
+await page.getByText('Enregistré', { exact: true }).waitFor();
+await hideApp();
+await page.getByText('Application verrouillée').waitFor();
+await showApp();
 assert.ok(!(await bodyText()).includes('Cariste'));
 
 step('restauration de la sauvegarde');
