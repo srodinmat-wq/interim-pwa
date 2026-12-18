@@ -1,6 +1,7 @@
 // Tests du relais contre une instance locale (npm run dev → http://127.0.0.1:8787).
-// Ignorés si le relais local n'est pas lancé.
-import { test } from 'node:test';
+// Ignorés si le relais local n'est pas lancé. RELAY_TEST_URL vise un autre relais (déployé) :
+// les espaces créés par les tests sont effacés à la fin.
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
@@ -9,9 +10,16 @@ const up = await fetch(`${BASE}/v1/health`).then((r) => r.ok, () => false);
 const skip = !up && 'relais local non lancé (npm run dev)';
 
 const hex = (n) => randomBytes(n).toString('hex');
-const space = () => ({ id: hex(16), token: hex(32) });
+const created = [];
+const space = () => { const s = { id: hex(16), token: hex(32) }; created.push(s); return s; };
 const url = (s) => `${BASE}/v1/spaces/${s.id}/state`;
 const auth = (s, extra = {}) => ({ Authorization: `Bearer ${s.token}`, ...extra });
+
+after(async () => {
+  if (skip) return;
+  await Promise.all(created.map((s) => fetch(url(s), { method: 'DELETE', headers: auth(s) }).catch(() => {})));
+});
+
 const blob = (n = 100, fill = 7) => new Uint8Array(n).fill(fill);
 
 test('espace libre : 404, puis le premier envoi le réserve', { skip }, async () => {

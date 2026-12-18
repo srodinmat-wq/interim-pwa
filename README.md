@@ -128,6 +128,12 @@ cd relay && npm ci && npm run dev
 cd relay && npm test
 ```
 
+Tester le relais déployé (les espaces de test sont effacés à la fin) :
+
+```bash
+cd relay && RELAY_TEST_URL=https://interim-relay.<nom>.workers.dev npm test
+```
+
 Test de bout en bout facultatif (nécessite Playwright et Chromium ; l'app doit être servie) :
 
 ```bash
