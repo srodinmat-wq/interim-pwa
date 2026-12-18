@@ -451,6 +451,15 @@ label.chip input:focus-visible + span { outline: 3px solid var(--accent); outlin
 .fill-legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
 .dot-planned { background: color-mix(in srgb, var(--accent) 35%, var(--track)); }
 
+/* ---------- Relais temps réel ---------- */
+
+.relay-status { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.9em; font-weight: 600; }
+.relay-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--track); flex: none; }
+.relay-ok { background: var(--mint-bright); }
+.relay-syncing { background: var(--accent); }
+.relay-offline { background: var(--orange); }
+.relay-error { background: var(--red); }
+
 /* ---------- Écran de confidentialité (app en arrière-plan) ---------- */
 
 html.privacy #app { visibility: hidden; }

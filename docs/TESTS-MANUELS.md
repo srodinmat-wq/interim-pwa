@@ -62,6 +62,19 @@ Mot de passe de test conseillé : `ma phrase de test 2026` (à effacer ensuite v
 | AQ9 | A supprime une mission ; A → Envoyer ; B → Recevoir | La mission disparaît chez B |
 | AQ10 | B change le mot de passe de partage puis reçoit un fichier de A | « mot de passe de partage différent », rien n'est modifié |
 
+## A quinquies. Temps réel (relais chiffré)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| TR1 | A : Partager mon espace → Synchronisation en temps réel | « Temps réel activé », état « À jour » |
+| TR2 | A : Créer l'invitation ; B rejoint avec le fichier et le mot de passe | Chez B, Partager mon espace → temps réel activé, « À jour » |
+| TR3 | Apps ouvertes des deux côtés ; A ajoute une mission | Elle apparaît chez B en 1 à 2 s, message « Mis à jour par … » |
+| TR4 | B ferme l'app ; A modifie ; B rouvre et déverrouille | Modification présente chez B |
+| TR5 | Mode avion chez A, A modifie, mode avion désactivé | La modification part et arrive chez B |
+| TR6 | A et B modifient presque en même temps (éléments différents) | Les deux modifications présentes des deux côtés |
+| TR7 | B remplit un formulaire pendant qu'A modifie | La saisie de B n'est pas effacée |
+| TR8 | « Effacer l'espace du relais » | Temps réel désactivé, données toujours présentes sur l'iPhone |
+
 ## B. Saisie des données
 
 | # | Action | Résultat attendu |

@@ -10,8 +10,9 @@ nouvelle mission, importer depuis le Calendrier iOS). Les journées prévues son
 automatiquement** une fois terminées.
 
 - **Aucun serveur, aucun compte, aucun traceur.** Les données restent sur l'iPhone.
-  Un espace peut être **partagé avec un second iPhone** par fichier chiffré, sans serveur
-  ([docs/PARTAGE.md](docs/PARTAGE.md)).
+  Un espace peut être **partagé avec un second iPhone** par fichier chiffré, sans serveur, ou en
+  **temps réel** via un relais qui ne stocke que des données chiffrées (option, désactivée par
+  défaut ; [docs/PARTAGE.md](docs/PARTAGE.md)).
 - **Tout est chiffré avant d'être écrit** (Argon2id + AES-256-GCM), par un module Rust compilé en WebAssembly.
 - **Interface en français**, mode sombre, Dynamic Type, utilisable d'une main.
 - **Aucun montant ni calcul de rémunération** (volontairement absent).
@@ -31,6 +32,8 @@ automatiquement** une fois terminées.
 interim-pwa/
 ├── build.sh                      # tests Rust → wasm-pack → tests JS → dist/
 ├── .github/workflows/deploy.yml  # CI : tests + déploiement GitHub Pages
+├── relay/                        # relais temps réel (Cloudflare Worker + Durable Object)
+│   ├── src/index.js  wrangler.toml  test/relay.test.js
 ├── crypto-core/                  # TOUTE la cryptographie (Rust → WebAssembly)
 │   ├── Cargo.toml / Cargo.lock
 │   └── src/lib.rs                # encrypt / decrypt + tests cargo
@@ -113,6 +116,16 @@ Lancement local (ouvrir ensuite http://127.0.0.1:8080 dans Safari ou Chrome sur 
 
 ```bash
 cd app && npm run serve
+```
+
+Relais temps réel en local (pour développer et tester) :
+
+```bash
+cd relay && npm ci && npm run dev
+```
+
+```bash
+cd relay && npm test
 ```
 
 Test de bout en bout facultatif (nécessite Playwright et Chromium ; l'app doit être servie) :

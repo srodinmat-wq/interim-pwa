@@ -126,7 +126,7 @@ test('import : horodatages, suppressions et partage relus et validés', () => {
   assert.equal(v.entries[0].updatedAt, 123);
   assert.equal(v.agencies[0].updatedAt, 0);
   assert.deepEqual(v.deleted, { x1: 5 });
-  assert.deepEqual(v.share, { password: 'secret partagé', lastSent: 10, lastReceived: null });
+  assert.deepEqual(v.share, { password: 'secret partagé', lastSent: 10, lastReceived: null, relay: { enabled: false, version: 0, dirty: false, lastSync: null } });
   assert.deepEqual(v.draft.fields, [[0, 1, 'note', 'brouillon']]);
   assert.equal(validateState(clone({ ...s, draft: { hash: 'javascript:x', at: 1, fields: [] } })).draft, null);
 });

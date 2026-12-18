@@ -5,8 +5,9 @@
 //  3. Synchroniser : chacun envoie ses modifications ; l'autre les fusionne.
 import { h } from '../dom.js';
 import {
-  page, group, field, input, button, busy, confirmDialog, toast, notice,
+  page, group, field, input, button, busy, confirmDialog, toast, notice, toggle,
 } from '../components.js';
+import * as relay from '../../relay.js';
 import { icon } from '../icons.js';
 import { shareFiles, makeFile } from '../share.js';
 import { encryptBackup, readBackup } from '../backup-io.js';
@@ -35,8 +36,11 @@ function passwordForm(ctx, hasPassword) {
     form.elements.p2.value = '';
     if ([...p1].length < MIN_PASSWORD) { error.textContent = `Au moins ${MIN_PASSWORD} caractères.`; return; }
     if (p1 !== p2) { error.textContent = 'Les deux saisies ne correspondent pas.'; return; }
-    ctx.mutate((s) => { s.share = { ...s.share, password: p1 }; });
-    toast('Mot de passe de partage enregistré.');
+    const relayWasOn = ctx.state.share.relay.enabled;
+    // L'espace sur le relais dépend du mot de passe : le changer coupe le temps réel.
+    if (relayWasOn) relay.stop();
+    ctx.mutate((s) => { s.share = { ...s.share, password: p1, relay: { ...s.share.relay, enabled: false, version: 0, dirty: false } }; });
+    toast(relayWasOn ? 'Mot de passe changé. Réactivez le temps réel sur les deux iPhone.' : 'Mot de passe de partage enregistré.');
   });
   return form;
 }
@@ -134,5 +138,64 @@ export function shareView(ctx) {
         h('p', { class: 'hint' }, `Dernier envoi : ${when(state.share.lastSent)} · dernière réception : ${when(state.share.lastReceived)}`)),
     ], 'Astuce : un dossier iCloud Drive partagé entre vos deux comptes (Fichiers → dossier → Partager) évite l\u2019AirDrop : chacun y enregistre son fichier et ouvre celui de l\u2019autre.') : null,
 
-    notice('Pas de temps réel : sans serveur, les modifications passent quand vous échangez le fichier. En cas de modification du même élément des deux côtés, la plus récente l\u2019emporte. Réglages, profil et mot de passe de déverrouillage restent propres à chaque iPhone.', 'info'));
+    hasPassword && relay.isAvailable() ? relaySection(ctx) : null,
+
+    notice('Sans le temps réel : les modifications passent quand vous échangez le fichier. En cas de modification du même élément des deux côtés, la plus récente l\u2019emporte. Réglages, profil et mot de passe de déverrouillage restent propres à chaque iPhone.', 'info'));
+}
+
+const STATUS_TEXT = {
+  off: 'Désactivé',
+  syncing: 'Synchronisation…',
+  ok: 'À jour',
+  offline: 'Hors ligne : envoi au retour du réseau',
+  error: 'Erreur',
+};
+
+function relaySection(ctx) {
+  const r = ctx.state.share.relay;
+  const line = h('p', { class: 'relay-status', 'aria-live': 'polite' });
+  const paint = (st) => {
+    line.replaceChildren(h('span', { class: ['relay-dot', `relay-${st.state}`], 'aria-hidden': 'true' }),
+      `${STATUS_TEXT[st.state] ?? st.state}${st.state === 'error' && st.detail ? ` : ${st.detail}` : ''}`,
+      st.state === 'ok' && r.lastSync ? h('span', { class: 'muted' }, ` · ${when(Date.now())}`) : null);
+  };
+  paint(r.enabled ? relay.getStatus() : { state: 'off' });
+  const unsubscribe = relay.onStatus((st) => { if (!line.isConnected) unsubscribe(); else paint(st); });
+
+  const sw = toggle('relay', 'Synchronisation en temps réel', r.enabled, {
+    hint: 'Les modifications arrivent sur l\u2019autre iPhone en quelques secondes (app ouverte), sinon à son ouverture.',
+  });
+  sw.querySelector('input').addEventListener('change', async (e) => {
+    if (e.target.checked) {
+      ctx.mutate((s) => { s.share.relay = { ...s.share.relay, enabled: true, version: 0, dirty: true }; }, { render: false });
+      const hide = await busy('Connexion au relais (dérivation Argon2)…');
+      try { await relay.restart(); } finally { hide(); }
+      toast(relay.getStatus().state === 'ok' ? 'Temps réel activé.' : `Temps réel : ${relay.getStatus().detail || 'en attente'}`);
+    } else {
+      relay.stop();
+      ctx.mutate((s) => { s.share.relay = { ...s.share.relay, enabled: false }; }, { render: false });
+      paint({ state: 'off' });
+    }
+  });
+
+  return group('4. Temps réel (relais chiffré)', [
+    h('div', { class: 'pad stack' },
+      sw,
+      line,
+      r.enabled ? button('Synchroniser maintenant', { kind: 'secondary', className: 'btn-block', onClick: () => relay.syncNow() }) : null,
+      r.enabled ? button('Effacer l\u2019espace du relais', {
+        kind: 'link', className: 'danger-text',
+        onClick: async () => {
+          if (!await confirmDialog('Les données chiffrées seront effacées du relais et le temps réel désactivé sur cet iPhone. Vos données restent sur les iPhone.', { title: 'Effacer du relais ?', ok: 'Effacer', danger: true })) return;
+          try {
+            await relay.deleteRemote();
+            relay.stop();
+            ctx.mutate((s) => { s.share.relay = { enabled: false, version: 0, dirty: false, lastSync: null }; });
+            toast('Espace effacé du relais.');
+          } catch (err) {
+            toast(`Échec : ${err.message}`, 'error');
+          }
+        },
+      }) : null),
+  ], 'Le relais (Cloudflare) ne stocke que des données chiffrées sur vos iPhone ; il ne connaît ni le mot de passe de partage ni la clé. Il voit seulement la taille et l\u2019heure des échanges. Pour l\u2019autre iPhone : activer aussi le temps réel (ou l\u2019inviter après l\u2019avoir activé).');
 }

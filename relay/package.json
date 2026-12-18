@@ -1,0 +1,16 @@
+{
+  "name": "interim-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Relais de synchronisation chiffrée de bout en bout pour l'app Intérim (Cloudflare Worker + Durable Object)",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev --port 8787 --var ALLOWED_ORIGINS:http://127.0.0.1:8081",
+    "deploy": "wrangler deploy",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  }
+}

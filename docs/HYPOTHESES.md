@@ -147,6 +147,27 @@ eux aussi modifiables. Points à confirmer dans la documentation :
   heures **prévues** au planning du mois (missions avec horaires), avec les heures effectuées
   en second indicateur.
 
+## 6 quater. Relais temps réel (Cloudflare)
+
+- À votre demande, la règle « aucune donnée envoyée à un serveur » est levée **pour l'option
+  temps réel uniquement** (désactivée par défaut). Les données envoyées sont chiffrées par le
+  module Rust ; le relais ne peut pas les lire. Métadonnées visibles par Cloudflare : taille,
+  heure des échanges, adresses IP.
+- Accès : identifiant d'espace (16 octets) et jeton (32 octets) dérivés du mot de passe de
+  partage par Argon2id avec un sel fixe propre à cet usage (`interim-relay-v1`) ; le relais ne
+  garde que l'empreinte SHA-256 du jeton. Un mot de passe de partage faible permettrait une
+  attaque par dictionnaire : phrase de 4 mots ou plus recommandée.
+- Le relais garde uniquement la dernière version (pas d'historique), 10 Mo maximum, sans
+  journal des requêtes (observabilité Cloudflare désactivée). Offre gratuite Cloudflare :
+  100 000 requêtes/jour, très au-delà de l'usage de deux personnes.
+- iOS ne synchronise pas une app web fermée : le « temps réel » vaut quand l'app est ouverte ;
+  sinon la mise à jour se fait à l'ouverture. Une notification « modifié par … » serait possible
+  ensuite (Web Push), non implémentée.
+- Une mise à jour reçue pendant la saisie d'un formulaire n'efface pas la saisie : l'écran est
+  actualisé au rendu suivant.
+- Seule l'app publiée (https://srodinmat-wq.github.io) peut appeler le relais depuis un
+  navigateur (CORS) ; la CSP de l'app n'autorise que cette origine de relais en plus de 'self'.
+
 ## 7. Statut des missions
 
 Par défaut **« Automatique »** : à venir avant le début, en cours entre les dates, terminée

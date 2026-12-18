@@ -23,7 +23,14 @@ let dirty = false;
 let saveChain = Promise.resolve();
 let lockChain = Promise.resolve();
 
-const listeners = { lock: new Set(), unlock: new Set(), change: new Set(), saving: new Set(), error: new Set() };
+const listeners = { lock: new Set(), unlock: new Set(), change: new Set(), saving: new Set(), error: new Set(), records: new Set() };
+
+// Décalage entre l'horloge de cet iPhone et celle du relais : les horodatages
+// suivent l'heure du relais, pour que « la modification la plus récente gagne »
+// ne dépende pas de l'heure des téléphones.
+let clockOffset = 0;
+export function setClockOffset(ms) { clockOffset = Number.isFinite(ms) ? Math.round(ms) : 0; }
+export const now = () => Date.now() + clockOffset;
 export function on(event, fn) {
   listeners[event].add(fn);
   return () => listeners[event].delete(fn);
@@ -89,18 +96,20 @@ export function mutate(fn, { render = true } = {}) {
   // suppressions : indispensable pour fusionner deux iPhone partagés.
   const before = snapshotRecords(state);
   const out = fn(state);
-  stampChanges(before, state);
+  const changed = stampChanges(before, state, now());
+  if (changed && state.share?.relay?.enabled) state.share.relay.dirty = true;
   scheduleSave();
   emit('change', { render });
+  if (changed) emit('records');
   return out;
 }
 
-/** Remplace tout l'état (restauration d'une sauvegarde). */
-export function replaceState(next) {
+/** Remplace tout l'état (restauration, synchronisation). `render: false` : ne pas redessiner. */
+export function replaceState(next, { render = true } = {}) {
   if (!state) throw new Error('Session verrouillée');
   state = next;
   scheduleSave();
-  emit('change');
+  emit('change', { render });
 }
 
 function scheduleSave() {

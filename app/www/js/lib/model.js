@@ -94,7 +94,7 @@ export function emptyState() {
     createdAt: todayLocal(),
     // Partage entre appareils (voir lib/sync.js) : suppressions à propager, mot de passe commun.
     deleted: {},
-    share: { password: '', lastSent: null, lastReceived: null },
+    share: { password: '', lastSent: null, lastReceived: null, relay: { enabled: false, version: 0, dirty: false, lastSync: null } },
     // Saisie en cours conservée lors d'un verrouillage (restaurée après déverrouillage).
     draft: null,
     // Clés des rappels déjà affichés : { "missionId:veille": "2026-11-30" }

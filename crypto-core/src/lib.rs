@@ -133,6 +133,33 @@ pub fn decrypt_bytes(password: &[u8], data: &[u8]) -> Result<Vec<u8>, CryptoErro
 }
 
 // ---------------------------------------------------------------------------
+// Accès au relais de synchronisation
+// ---------------------------------------------------------------------------
+
+/// Sel fixe propre à l'usage « relais » : la dérivation est déterministe (les
+/// deux iPhone partagés obtiennent les mêmes accès) et indépendante des clés de
+/// chiffrement, qui utilisent un sel aléatoire à chaque fois.
+pub const RELAY_SALT: &[u8; SALT_LEN] = b"interim-relay-v1";
+
+/// Taille de la sortie : identifiant d'espace (16 octets) || jeton d'accès (32 octets).
+pub const RELAY_KEYS_LEN: usize = 48;
+
+/// Dérive, du mot de passe de partage, l'identifiant de l'espace sur le relais
+/// et le jeton qui en autorise l'accès (Argon2id, paramètres par défaut).
+/// Le relais ne voit jamais le mot de passe, et ces valeurs ne permettent pas
+/// de déchiffrer les données.
+pub fn relay_keys_bytes(password: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    if password.is_empty() {
+        return Err(CryptoError::EmptyPassword);
+    }
+    let mut out = vec![0u8; RELAY_KEYS_LEN];
+    Argon2::default()
+        .hash_password_into(password, RELAY_SALT, &mut out)
+        .map_err(|_| CryptoError::Encryption)?;
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------
 // API WebAssembly
 // ---------------------------------------------------------------------------
 //
@@ -156,6 +183,13 @@ pub fn encrypt(password: Vec<u8>, plaintext: Vec<u8>) -> Result<Vec<u8>, JsError
 pub fn decrypt(password: Vec<u8>, data: &[u8]) -> Result<Vec<u8>, JsError> {
     let password = Zeroizing::new(password);
     decrypt_bytes(&password, data).map_err(|_| JsError::new(DECRYPTION_ERROR_MESSAGE))
+}
+
+/// Identifiant d'espace (16 octets) || jeton d'accès (32 octets) pour le relais.
+#[wasm_bindgen]
+pub fn relay_keys(password: Vec<u8>) -> Result<Vec<u8>, JsError> {
+    let password = Zeroizing::new(password);
+    relay_keys_bytes(&password).map_err(|e| JsError::new(&e.to_string()))
 }
 
 // ---------------------------------------------------------------------------
@@ -277,6 +311,20 @@ mod tests {
     #[test]
     fn mot_de_passe_vide_refuse_au_chiffrement() {
         assert_eq!(encrypt_bytes(b"", TEXT), Err(CryptoError::EmptyPassword));
+    }
+
+    #[test]
+    fn relais_derivation_deterministe_et_distincte() {
+        let a = relay_keys_bytes(PASSWORD).unwrap();
+        let b = relay_keys_bytes(PASSWORD).unwrap();
+        assert_eq!(a.len(), RELAY_KEYS_LEN);
+        assert_eq!(a, b, "les deux iPhone doivent obtenir les mêmes accès");
+        assert_ne!(a, relay_keys_bytes(b"autre mot de passe").unwrap());
+        assert_ne!(a[..16], a[16..32], "identifiant et jeton indépendants");
+        assert_eq!(relay_keys_bytes(b""), Err(CryptoError::EmptyPassword));
+        // Le jeton ne déchiffre pas les données : ce n'est pas une clé utilisable telle quelle.
+        let chiffre = encrypt_bytes(PASSWORD, TEXT).unwrap();
+        assert_eq!(decrypt_bytes(&a, &chiffre), Err(CryptoError::Decryption));
     }
 
     #[test]

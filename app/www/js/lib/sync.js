@@ -39,19 +39,22 @@ export function snapshotRecords(state) {
 /**
  * Après une modification : horodate les enregistrements nouveaux ou modifiés,
  * et enregistre une pierre tombale pour ceux qui ont disparu.
+ * @returns {boolean} true si au moins un enregistrement a changé.
  */
 export function stampChanges(before, state, now = Date.now()) {
   state.deleted ??= {};
+  let changed = false;
   for (const c of SYNC_COLLECTIONS) {
     const prev = before[c];
     const present = new Set();
     for (const r of state[c]) {
       present.add(r.id);
-      if (prev.get(r.id) !== fingerprint(r)) r.updatedAt = now;
+      if (prev.get(r.id) !== fingerprint(r)) { r.updatedAt = now; changed = true; }
       if (state.deleted[r.id] !== undefined) delete state.deleted[r.id]; // recréé : plus supprimé
     }
-    for (const id of prev.keys()) if (!present.has(id)) state.deleted[id] = now;
+    for (const id of prev.keys()) if (!present.has(id)) { state.deleted[id] = now; changed = true; }
   }
+  return changed;
 }
 
 /** Retire les pierres tombales trop anciennes. */

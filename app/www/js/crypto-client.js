@@ -59,6 +59,9 @@ export const encryptWith = (password, plaintext) => call('encryptWith', { passwo
 /** Déchiffre avec un autre mot de passe (restauration, vérification). */
 export const decryptWith = (password, data) => call('decryptWith', { password, data }, buf(password));
 
+/** Accès au relais (identifiant d'espace 16 octets || jeton 32 octets), dérivés en Rust. */
+export const relayKeys = (password) => call('relayKeys', { password }, buf(password));
+
 /** Remplace le mot de passe de la session (changement de mot de passe). */
 export const setPassword = (password) => call('setPassword', { password }, buf(password));
 

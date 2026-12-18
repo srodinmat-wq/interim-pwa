@@ -1,0 +1,22 @@
+# Relais de synchronisation de l'app Intérim.
+# Il ne stocke que des données chiffrées par l'app (module Rust) : il ne peut pas les lire.
+name = "interim-relay"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# Seule l'app publiée peut appeler le relais depuis un navigateur (CORS).
+ALLOWED_ORIGINS = "https://srodinmat-wq.github.io"
+
+[[durable_objects.bindings]]
+name = "SPACES"
+class_name = "Space"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Space"]
+
+# Aucun journal des requêtes côté Cloudflare.
+[observability]
+enabled = false

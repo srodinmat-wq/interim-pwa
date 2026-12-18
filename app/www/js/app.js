@@ -18,6 +18,7 @@ import { profileView, profileEditView, aboutView } from './ui/views/profile.js';
 import { dashboardView } from './ui/views/dashboard.js';
 import { importView, resetImport } from './ui/views/import.js';
 import { shareView } from './ui/views/share.js';
+import * as relay from './relay.js';
 import { agenciesView, agencyFormView, sitesView, siteFormView } from './ui/views/directory.js';
 import { backupView } from './ui/views/backup.js';
 import { settingsView } from './ui/views/settings.js';
@@ -280,6 +281,7 @@ const graceMs = () => {
 };
 
 function onHidden() {
+  relay.onVisibility(false);
   if (session.isLocked() || hiddenAt !== null) return;
   if (graceMs() <= 0) { lockNow('arrière-plan'); return; }
   hiddenAt = Date.now();
@@ -300,6 +302,7 @@ function onVisible() {
     }
   }
   document.documentElement.classList.remove('privacy');
+  if (!session.isLocked()) relay.onVisibility(true);
 }
 
 function installLockTriggers() {
@@ -313,6 +316,8 @@ function installLockTriggers() {
   window.addEventListener('pagehide', onHidden);
   window.addEventListener('pageshow', () => { onVisible(); onActivity(); });
   window.addEventListener('focus', onActivity);
+  // Retour du réseau : les modifications en attente partent vers le relais.
+  window.addEventListener('online', () => relay.syncNow());
 }
 
 async function showLockScreen() {
@@ -337,6 +342,7 @@ export async function start(container) {
     runAutoFill(); // avant l'affichage : la saisie restaurée ne doit pas être effacée par un nouveau rendu
     render();
     restoreDraft();
+    relay.start(); // temps réel (si activé dans Partager mon espace)
     const tick = () => {
       runAutoFill();
       checkReminders(session.getState, session.mutate);
@@ -350,6 +356,7 @@ export async function start(container) {
   session.on('lock', () => {
     clearTimeout(lockTimer);
     clearInterval(reminderTimer);
+    relay.stop(); // jeton d'accès au relais oublié
     resetFilters();
     resetCalendar();
     resetImport();
@@ -366,6 +373,13 @@ export async function start(container) {
     if (el) el.hidden = !on;
   });
   session.on('error', (e) => toast(`Échec de l’enregistrement : ${e.message}`, 'error'));
+  // Modifications des données : envoi au relais (temps réel).
+  session.on('records', () => relay.notifyLocalChange());
+  relay.configure({
+    // Saisie en cours : une mise à jour reçue n'efface pas le formulaire (affichée au prochain rendu).
+    isEditing: () => Boolean(viewEl) && JSON.stringify(serializeForms()) !== formBaseline,
+    onReceived: (report, from) => toast(`Mis à jour${from ? ` par ${from}` : ''} : ${report.added + report.updated + report.removed} changement(s).`),
+  });
 
   await showLockScreen();
 }

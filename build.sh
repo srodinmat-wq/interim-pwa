@@ -23,4 +23,8 @@ for f in dist/sw.js dist/js/ui/updates.js; do
   sed -i.bak "s/const BUILD = 'dev';/const BUILD = '${BUILD}';/" "$f" && rm -f "$f.bak"
 done
 grep -q "const BUILD = '${BUILD}';" dist/sw.js || { echo "Identifiant de version non appliqué" >&2; exit 1; }
+# Relais temps réel (facultatif) : adresse inscrite dans l'app et dans la CSP.
+if [ -n "${RELAY_URL:-}" ]; then
+  node app/scripts/configure-relay.mjs dist "$RELAY_URL"
+fi
 echo "OK : dist/ prêt (version ${BUILD})"

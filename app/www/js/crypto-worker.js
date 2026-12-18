@@ -8,7 +8,7 @@
 // - Argon2 tourne ici, hors du fil principal : l'interface reste fluide et
 //   l'indicateur de progression s'anime pendant la dérivation.
 
-import init, { encrypt, decrypt } from '../wasm/crypto_core.js';
+import init, { encrypt, decrypt, relay_keys as relayKeys } from '../wasm/crypto_core.js';
 
 const GENERIC_ERROR = 'Déchiffrement impossible';
 
@@ -79,6 +79,15 @@ function handle(msg) {
         return { result: out, transfer: [out.buffer] };
       } catch {
         throw new Error(GENERIC_ERROR);
+      } finally {
+        wipe(msg.password);
+      }
+    }
+
+    case 'relayKeys': {
+      try {
+        const out = relayKeys(msg.password);
+        return { result: out, transfer: [out.buffer] };
       } finally {
         wipe(msg.password);
       }

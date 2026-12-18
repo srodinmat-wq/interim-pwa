@@ -155,12 +155,19 @@ function restoreBlock() {
     }
     let restored;
     let kind = 'backup';
+    let relayOn = false;
     let hide = await busy('Déchiffrement…');
     try {
-      ({ state: restored, kind } = await readBackup(file.files[0], backupPassword));
+      ({ state: restored, kind, relay: relayOn } = await readBackup(file.files[0], backupPassword));
       // Invitation d'un espace partagé : on garde le mot de passe de partage
-      // (chiffré avec le reste) pour les synchronisations suivantes.
-      if (kind === 'share') restored.share = { password: backupPassword, lastSent: null, lastReceived: Date.now() };
+      // (chiffré avec le reste) pour les synchronisations suivantes, et le temps
+      // réel est activé si l'espace l'utilise.
+      if (kind === 'share') {
+        restored.share = {
+          password: backupPassword, lastSent: null, lastReceived: Date.now(),
+          relay: { enabled: relayOn, version: 0, dirty: false, lastSync: null },
+        };
+      }
     } catch (err) {
       error.textContent = err instanceof StateError ? err.message : 'Mot de passe incorrect ou fichier illisible.';
       return;

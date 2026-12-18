@@ -5,7 +5,8 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, normalize, resolve, extname, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 const here = fileURLToPath(new URL('..', import.meta.url));
 const root = resolve(here, process.argv[2] ?? 'www');
@@ -24,9 +25,15 @@ const TYPES = {
   '.svg': 'image/svg+xml',
 };
 
-// Même politique que www/_headers (Cloudflare Pages).
+/** La CSP envoyée en en-tête est celle de la balise <meta> du dossier servi, plus frame-ancestors. */
+export function cspFor(dir) {
+  const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  const meta = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
+  if (!meta) throw new Error('CSP absente de index.html');
+  return `${meta[1]}; frame-ancestors 'none'`;
+}
+
 export const SECURITY_HEADERS = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()',
@@ -35,6 +42,8 @@ export const SECURITY_HEADERS = {
   'Cache-Control': 'no-cache',
 };
 
+function startServer() {
+SECURITY_HEADERS['Content-Security-Policy'] = cspFor(root);
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
@@ -56,3 +65,6 @@ server.listen(port, host, () => {
   console.log(`Intérim servi depuis ${root}`);
   console.log(`→ http://${host === '0.0.0.0' ? 'localhost' : host}:${port}/`);
 });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) startServer();

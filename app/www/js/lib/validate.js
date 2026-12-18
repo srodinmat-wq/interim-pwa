@@ -360,7 +360,17 @@ function validShare(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const password = typeof r.password === 'string' && [...r.password].length <= 200 ? r.password : '';
   const stamp = (v) => (Number.isSafeInteger(v) && v > 0 ? v : null);
-  return { password, lastSent: stamp(r.lastSent), lastReceived: stamp(r.lastReceived) };
+  const rl = r.relay && typeof r.relay === 'object' ? r.relay : {};
+  return {
+    password, lastSent: stamp(r.lastSent), lastReceived: stamp(r.lastReceived),
+    // Relais temps réel : activé ?, dernière version connue, modifications à envoyer.
+    relay: {
+      enabled: rl.enabled === true,
+      version: Number.isSafeInteger(rl.version) && rl.version >= 0 ? rl.version : 0,
+      dirty: rl.dirty === true,
+      lastSync: stamp(rl.lastSync),
+    },
+  };
 }
 
 /** Saisie en cours conservée au verrouillage : { hash, at, fields: [[formIdx, elIdx, name, value]] }. */

@@ -6,8 +6,9 @@ Deux personnes, deux iPhone, un même espace Intérim que chacun peut consulter 
 
 ## Ce qu'il faut savoir
 
-- **Pas de temps réel.** Les modifications de l'un arrivent chez l'autre quand vous échangez
-  le fichier (« Envoyer mes modifications » → « Recevoir des modifications »).
+- **Sans le temps réel**, les modifications de l'un arrivent chez l'autre quand vous échangez
+  le fichier (« Envoyer mes modifications » → « Recevoir des modifications »). **Avec le temps
+  réel** (section dédiée ci-dessous), elles arrivent toutes seules.
 - **Fusion intelligente.** L'app réunit les ajouts des deux côtés. Si le même élément a été
   modifié des deux côtés, la modification la plus récente l'emporte. Une suppression est
   propagée, sauf si l'élément a été modifié ailleurs après la suppression. Une agence ou un
@@ -59,9 +60,30 @@ Pour être à jour des deux côtés, faites l'aller-retour : A envoie à B, puis
 - Pour arrêter le partage : changez le mot de passe de partage (les anciens fichiers ne
   pourront plus être fusionnés) ; l'autre iPhone garde sa copie jusqu'à ce qu'elle l'efface.
 
-## Et le temps réel ?
+## Temps réel (relais chiffré, facultatif)
 
-Une synchronisation automatique et instantanée exige un serveur relais, même si celui-ci ne
-voit que des données chiffrées. Cette option a été écartée pour respecter la règle de départ
-« aucune donnée envoyée à un serveur ». Elle reste envisageable plus tard (relais chiffré de
-bout en bout, par exemple sur Cloudflare), si vous acceptez ce compromis.
+**Profil → Partager mon espace → 4. Temps réel → Synchronisation en temps réel.**
+Une fois activé, plus aucun fichier à échanger :
+
+- app ouverte des deux côtés : une modification arrive sur l'autre iPhone en 1 à 2 secondes ;
+- app fermée : à l'ouverture, l'app récupère tout ce qui a changé (iOS ne permet pas de
+  synchroniser une app fermée) ;
+- hors ligne : les modifications partent au retour du réseau, rien n'est perdu ;
+- modifications simultanées : le relais refuse un envoi basé sur une version périmée, l'app
+  récupère, fusionne et renvoie automatiquement.
+
+Activez-le sur votre iPhone avant de créer l'invitation : l'iPhone invité l'aura d'office.
+Sinon, activez-le aussi sur l'autre iPhone (même mot de passe de partage).
+
+**Ce que voit le relais** (un Worker Cloudflare sur votre compte) : des données chiffrées
+illisibles, leur taille, l'heure des échanges et les adresses IP. Il ne reçoit jamais le mot de
+passe de partage ni la clé de déchiffrement : il ne connaît qu'un identifiant d'espace et un
+jeton, dérivés de ce mot de passe par Argon2 dans le module Rust. Avec le temps réel, la
+solidité du mot de passe de partage devient décisive : préférez une phrase de 4 mots ou plus.
+
+**Arrêter** : « Effacer l'espace du relais » supprime les données chiffrées du relais et
+désactive le temps réel ; vos données restent sur les iPhone. Changer le mot de passe de
+partage désactive aussi le temps réel (à réactiver des deux côtés).
+
+L'heure du relais sert à départager deux modifications du même élément : l'heure des
+téléphones n'a plus d'importance.

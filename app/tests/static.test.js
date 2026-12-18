@@ -6,7 +6,6 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WWW = fileURLToPath(new URL('../www/', import.meta.url));
-const APP = fileURLToPath(new URL('../', import.meta.url));
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -34,13 +33,14 @@ test('service worker : tous les fichiers de l’app sont mis en cache, et ils ex
   for (const f of files) assert.ok(assets.includes(f), `absent du cache hors ligne : ${f}`);
 });
 
-test('CSP : stricte, identique dans index.html, _headers et le serveur local', () => {
+test('CSP : stricte, identique dans index.html, _headers et le serveur local', async () => {
   const html = read(join(WWW, 'index.html'));
   const meta = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.equal(meta, CSP);
   assert.ok(!/unsafe-inline|unsafe-eval'|\*|https?:/.test(meta.replace("'wasm-unsafe-eval'", '')));
   assert.ok(read(join(WWW, '_headers')).includes(`Content-Security-Policy: ${CSP}; frame-ancestors 'none'`));
-  assert.ok(read(join(APP, 'scripts', 'serve.mjs')).includes(`${CSP}; frame-ancestors 'none'`));
+  const { cspFor } = await import('../scripts/serve.mjs');
+  assert.equal(cspFor(WWW), `${CSP}; frame-ancestors 'none'`);
 });
 
 test('HTML : aucun script ni style inline', () => {
@@ -87,7 +87,11 @@ test('aucune ressource externe chargée à l’exécution', () => {
     for (const u of urls) assert.ok(allowed.some((a) => u.startsWith(a)), `${rel(f)} référence ${u}`);
   }
   assert.ok(!/@import|url\(\s*['"]?https?:/.test(read(join(WWW, 'css', 'app.css'))));
-  assert.ok(!/\bfetch\(/.test(ownJs.map(read).join('\n')), 'aucun fetch() dans le code de l’app');
+  // Seul le module du relais (facultatif) parle au réseau ; son adresse est fixée à la construction.
+  for (const f of ownJs.filter((x) => !x.endsWith(`${sep}relay.js`))) {
+    assert.ok(!/\bfetch\(|new WebSocket\(/.test(code(f)), `${rel(f)} ne doit pas appeler le réseau`);
+  }
+  assert.match(read(join(WWW, 'js', 'config.js')), /export const RELAY_URL = '';/);
 });
 
 test('aucun caractère invisible dans les sources', () => {

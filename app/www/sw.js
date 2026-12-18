@@ -24,6 +24,8 @@ const ASSETS = [
   'js/store.js',
   'js/crypto-client.js',
   'js/crypto-worker.js',
+  'js/config.js',
+  'js/relay.js',
   'js/lib/autofill.js',
   'js/lib/calendar-import.js',
   'js/lib/csv.js',
