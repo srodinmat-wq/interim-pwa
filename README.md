@@ -33,7 +33,7 @@ interim-pwa/
 ├── build.sh                      # tests Rust → wasm-pack → tests JS → dist/
 ├── .github/workflows/deploy.yml  # CI : tests + déploiement GitHub Pages
 ├── relay/                        # relais temps réel (Cloudflare Worker + Durable Object)
-│   ├── src/index.js  wrangler.toml  test/relay.test.js
+│   ├── src/index.js  wrangler.toml  scripts/deployed-url.mjs  test/
 ├── crypto-core/                  # TOUTE la cryptographie (Rust → WebAssembly)
 │   ├── Cargo.toml / Cargo.lock
 │   └── src/lib.rs                # encrypt / decrypt + tests cargo
@@ -166,6 +166,43 @@ Le fichier `www/_headers` (copié dans `dist/`) envoie la CSP en en-tête HTTP, 
 `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy` et `Permissions-Policy`.
 (La construction automatique par Cloudflare depuis Git est possible, mais son environnement
 de build ne fournit pas Rust ni wasm-pack : l'envoi direct est plus simple.)
+
+### Relais temps réel (Cloudflare Workers, facultatif)
+
+Sans relais, l'app fonctionne normalement et le partage se fait par fichier ; la section
+« Temps réel » n'apparaît pas. Pour l'activer, le workflow GitHub déploie le relais lui-même :
+
+1. **Compte Cloudflare** (gratuit) : ouvrez une fois **Workers & Pages** dans le tableau de bord,
+   ce qui crée votre sous-domaine `<nom>.workers.dev`.
+2. **Jeton d'API** : *My Profile → API Tokens → Create Token →* modèle **Edit Cloudflare
+   Workers** *→ Use template → Continue to summary → Create Token*, puis bouton **Copy**.
+   (Jamais la « Global API Key ».)
+3. **Secret GitHub** : dans le dépôt, *Settings → Secrets and variables → Actions → New
+   repository secret*. Nom : `CLOUDFLARE_API_TOKEN` ; valeur : le jeton seul.
+4. *Facultatif*, seulement si le jeton donne accès à plusieurs comptes : variable de dépôt
+   (*onglet Variables*) `CLOUDFLARE_ACCOUNT_ID`.
+5. **Lancer** : *Actions → Tests et déploiement → Run workflow* (ou tout push sur `main`).
+
+Le workflow installe wrangler (version figée, sans exposer le jeton aux scripts
+d'installation), déploie `relay/`, vérifie que `/v1/health` répond, puis construit l'app avec
+`RELAY_URL` : `build.sh` l'inscrit dans `js/config.js` et dans la CSP (`connect-src`).
+L'adresse du relais s'affiche dans le résumé de l'exécution. Si une de ces étapes échoue, rien
+n'est publié et la version déjà en ligne reste en place.
+
+Le relais n'accepte que l'origine indiquée par `ALLOWED_ORIGINS` dans `relay/wrangler.toml`
+(par défaut `https://srodinmat-wq.github.io`) : adaptez-la si l'app est publiée ailleurs.
+Pour retirer le temps réel, supprimez le secret (la publication suivante n'aura plus de relais),
+puis supprimez le Worker `interim-relay` dans le tableau de bord Cloudflare.
+
+Déploiement à la main, depuis un ordinateur :
+
+```bash
+cd relay && npm ci && npx wrangler deploy
+```
+
+```bash
+RELAY_URL=https://interim-relay.<nom>.workers.dev ./build.sh
+```
 
 ### Mettre à jour l'application
 

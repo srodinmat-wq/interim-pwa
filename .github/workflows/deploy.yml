@@ -1,6 +1,7 @@
 # Tests + construction + déploiement sur GitHub Pages à chaque push sur main.
 # Réglage préalable : Settings → Pages → Source : « GitHub Actions ».
 # Seules des actions officielles « actions/* » sont utilisées.
+# Relais temps réel : déployé aussi si le secret de dépôt CLOUDFLARE_API_TOKEN existe (README).
 name: Tests et déploiement
 
 on:
@@ -18,6 +19,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Relais temps réel : déployé seulement si le secret de dépôt CLOUDFLARE_API_TOKEN existe.
+      # Sans lui, l'app est publiée sans temps réel (le partage par fichier reste disponible).
+      HAS_RELAY_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,7 +47,49 @@ jobs:
         with:
           node-version: 22
 
+      # Installation séparée : les scripts des paquets ne voient jamais la clé Cloudflare.
+      - name: Relais — installation de wrangler (version figée)
+        if: env.HAS_RELAY_TOKEN == 'true'
+        working-directory: relay
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+      # Si cette étape échoue, rien n'est publié : l'app déjà en ligne reste en place.
+      - name: Relais — déploiement sur Cloudflare Workers
+        id: relay
+        if: env.HAS_RELAY_TOKEN == 'true'
+        working-directory: relay
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+        run: |
+          set -euo pipefail
+          # Facultatif : seulement si la clé donne accès à plusieurs comptes Cloudflare.
+          if [ -n "${ACCOUNT_ID}" ]; then export CLOUDFLARE_ACCOUNT_ID="${ACCOUNT_ID}"; fi
+          npx wrangler deploy 2>&1 | tee "$RUNNER_TEMP/wrangler.log"
+          url=$(node scripts/deployed-url.mjs "$WRANGLER_OUTPUT_FILE_PATH" "$RUNNER_TEMP/wrangler.log")
+          echo "Relais publié : $url"
+          # Un sous-domaine workers.dev tout neuf peut mettre quelques minutes à répondre.
+          for attempt in $(seq 1 18); do
+            body=$(curl -fsS -m 10 "$url/v1/health" 2>/dev/null || true)
+            if [[ "$body" == *'"ok":true'* ]]; then
+              echo "url=$url" >> "$GITHUB_OUTPUT"
+              echo "Relais temps réel : $url (en ligne)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Le relais ne répond pas sur $url/v1/health"
+          exit 1
+
       - name: Tests et construction
+        env:
+          # Vide si le relais n'est pas déployé : build.sh laisse alors le temps réel désactivé.
+          RELAY_URL: ${{ steps.relay.outputs.url }}
         run: ./build.sh
 
       - uses: actions/upload-pages-artifact@v3

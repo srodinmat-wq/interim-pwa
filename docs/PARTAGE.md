@@ -63,7 +63,8 @@ Pour être à jour des deux côtés, faites l'aller-retour : A envoie à B, puis
 ## Temps réel (relais chiffré, facultatif)
 
 **Profil → Partager mon espace → 4. Temps réel → Synchronisation en temps réel.**
-Une fois activé, plus aucun fichier à échanger :
+(Cette section n'apparaît qu'une fois le relais déployé : voir le README, « Relais temps
+réel ».) Une fois activé, plus aucun fichier à échanger :
 
 - app ouverte des deux côtés : une modification arrive sur l'autre iPhone en 1 à 2 secondes ;
 - app fermée : à l'ouverture, l'app récupère tout ce qui a changé (iOS ne permet pas de
